@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MegaLab — Analisador Estatístico</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --bg2: #12121a;
+  --bg3: #1a1a26;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.15);
+  --text: #e8e8f0;
+  --text2: #9090a8;
+  --text3: #5a5a72;
+  --accent: #6c63ff;
+  --accent2: #9d97ff;
+  --green: #00d4a0;
+  --amber: #ffb347;
+  --red: #ff5f6d;
+  --blue: #4da6ff;
+  --font-display: 'Syne', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-display); min-height: 100vh; }
+
+/* LAYOUT */
+.app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+.sidebar { background: var(--bg2); border-right: 1px solid var(--border); padding: 24px 0; display: flex; flex-direction: column; }
+.logo { padding: 0 16px 20px; border-bottom: 1px solid var(--border); }
+.logo-title { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
+.logo-sub { font-size: 10px; color: var(--text3); font-family: var(--font-mono); margin-top: 2px; }
+.accent-dot { color: var(--accent); }
+nav { padding: 12px 0; flex: 1; }
+.nav-section { font-size: 9px; font-family: var(--font-mono); color: var(--text3); letter-spacing: .12em; padding: 0 16px; margin: 12px 0 4px; }
+.nav-item { display: flex; align-items: center; gap: 8px; padding: 7px 16px; cursor: pointer; font-size: 12px; color: var(--text2); transition: all .15s; border-left: 2px solid transparent; }
+.nav-item:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.nav-item.active { color: var(--accent2); border-left-color: var(--accent); background: rgba(108,99,255,0.08); }
+.nav-icon { width: 14px; height: 14px; opacity: .7; }
+.sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
+
+.main { overflow-y: auto; }
+.page { display: none; padding: 24px 28px; }
+.page.active { display: block; }
+.page-header { margin-bottom: 28px; }
+.page-title { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+.page-sub { font-size: 13px; color: var(--text2); margin-top: 4px; font-family: var(--font-mono); }
+
+/* CARDS */
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.card-title { font-size: 11px; font-family: var(--font-mono); color: var(--text3); letter-spacing: .1em; margin-bottom: 14px; text-transform: uppercase; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.stat-val { font-size: 26px; font-weight: 700; font-family: var(--font-mono); }
+.stat-lbl { font-size: 10px; color: var(--text2); margin-top: 3px; }
+.stat-sub { font-size: 10px; color: var(--text3); margin-top: 1px; font-family: var(--font-mono); }
+
+/* MATRIX */
+.matrix-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 44px)); gap: 4px; }
+.matrix-wrap { background: var(--bg3); border-radius: 10px; padding: 12px; }
+.m-cell { width: 100%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; font-family: var(--font-mono); cursor: default; transition: transform .15s; border: 1px solid var(--border); color: var(--text2); background: var(--bg2); max-width: 44px; max-height: 44px; }
+.m-cell:hover { transform: scale(1.15); z-index: 2; }
+.m-cell.picked { background: var(--accent); color: #fff; border-color: var(--accent2); font-weight: 700; }
+.m-cell.hot { background: rgba(0,212,160,0.15); color: var(--green); border-color: rgba(0,212,160,0.3); }
+.m-cell.warm { background: rgba(255,179,71,0.12); color: var(--amber); border-color: rgba(255,179,71,0.25); }
+.m-cell.cold { background: rgba(255,95,109,0.10); color: var(--red); border-color: rgba(255,95,109,0.2); }
+
+/* MICRO GRID */
+.micro-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.micro-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.micro-label { font-size: 9px; font-family: var(--font-mono); color: var(--text3); margin-bottom: 4px; white-space: nowrap; }
+.micro-nums { display: grid; grid-template-columns: repeat(2,1fr); gap: 2px; }
+.micro-num { aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 500; font-family: var(--font-mono); }
+.micro-bar-wrap { height: 2px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 4px; }
+.micro-bar { height: 2px; border-radius: 2px; background: var(--accent); }
+.micro-count { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 3px; font-family: var(--font-mono); }
+
+/* VOLANTE */
+.volante-nums { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 20px 0; }
+.v-num { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; font-family: var(--font-mono); }
+
+/* DRAWS LIST */
+.draw-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg3); margin-bottom: 6px; }
+.draw-c { font-size: 11px; font-family: var(--font-mono); color: var(--text3); min-width: 60px; }
+.draw-balls { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.d-ball { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 500; font-family: var(--font-mono); }
+.d-ball.hit { background: var(--accent); color: #fff; }
+.d-ball.miss { background: var(--bg2); color: var(--text2); border: 1px solid var(--border); }
+.d-ball.inter { background: rgba(255,179,71,0.15); color: var(--amber); border: 1px solid rgba(255,179,71,0.3); }
+.d-ball.zebra { background: rgba(255,95,109,0.12); color: var(--red); border: 1px solid rgba(255,95,109,0.25); }
+.d-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-family: var(--font-mono); white-space: nowrap; }
+.badge-4 { background: rgba(255,179,71,0.15); color: var(--amber); }
+.badge-5 { background: rgba(77,166,255,0.15); color: var(--blue); }
+.badge-6 { background: rgba(0,212,160,0.15); color: var(--green); }
+.badge-3 { background: rgba(255,255,255,0.06); color: var(--text2); }
+
+/* CHART */
+.chart-wrap { position: relative; width: 100%; }
+
+/* FORMULA */
+.formula-box { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; font-family: var(--font-mono); font-size: 13px; color: var(--accent2); line-height: 2; word-break: break-word; margin-bottom: 16px; }
+.formula-vars { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.fvar { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.fvar-name { font-size: 10px; font-family: var(--font-mono); color: var(--text3); }
+.fvar-val { font-size: 16px; font-weight: 600; font-family: var(--font-mono); margin: 2px 0; }
+.fvar-desc { font-size: 10px; color: var(--text3); }
+
+/* SIMULATOR */
+.sim-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.sim-field label { display: block; font-size: 10px; font-family: var(--font-mono); color: var(--text3); margin-bottom: 5px; }
+.sim-field input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 10px; color: var(--text); font-family: var(--font-mono); font-size: 13px; outline: none; transition: border-color .15s; }
+.sim-field input:focus { border-color: var(--accent); }
+.sim-result { background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); border-radius: 10px; padding: 16px 20px; text-align: center; }
+.sim-val { font-size: 36px; font-weight: 700; font-family: var(--font-mono); color: var(--accent2); }
+.sim-sub { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: var(--font-mono); }
+
+/* TABS */
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab { font-size: 11px; padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border2); cursor: pointer; color: var(--text2); background: transparent; font-family: var(--font-mono); transition: all .15s; }
+.tab:hover { color: var(--text); border-color: var(--accent); }
+.tab.on { background: rgba(108,99,255,0.15); color: var(--accent2); border-color: var(--accent); }
+
+/* LEGEND */
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); font-family: var(--font-mono); }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* CORR CARDS */
+.corr-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.corr-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.corr-r { font-size: 24px; font-weight: 700; font-family: var(--font-mono); }
+.corr-lbl { font-size: 10px; color: var(--text2); margin-bottom: 4px; }
+.corr-str { font-size: 10px; color: var(--text3); margin-top: 2px; }
+.corr-bar-wrap { height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 8px; }
+.corr-bar { height: 3px; border-radius: 2px; }
+
+/* SCORE HEAT */
+.score-grid { display: grid; grid-template-columns: repeat(10,1fr); gap: 4px; }
+.score-bar-list { display: flex; flex-direction: column; gap: 4px; }
+.score-row { display: flex; align-items: center; gap: 8px; }
+.score-lbl { font-size: 10px; font-family: var(--font-mono); color: var(--text2); min-width: 44px; text-align: right; }
+.score-bar-wrap { flex: 1; height: 12px; background: var(--bg3); border-radius: 3px; }
+.score-bar { height: 12px; border-radius: 3px; }
+.score-num { font-size: 10px; font-family: var(--font-mono); color: var(--text3); min-width: 30px; }
+
+/* SECTION DIVIDER */
+.section-gap { margin-bottom: 24px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.full-width { margin-bottom: 24px; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+/* HIGHLIGHT */
+.highlight-green { color: var(--green); }
+.highlight-amber { color: var(--amber); }
+.highlight-red { color: var(--red); }
+.highlight-blue { color: var(--blue); }
+.highlight-accent { color: var(--accent2); }
+
+/* TIMELINE */
+.tl-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.tl-lbl { font-size: 9px; font-family: var(--font-mono); color: var(--text3); min-width: 100px; text-align: right; }
+.tl-bar-wrap { flex: 1; height: 10px; background: var(--bg3); border-radius: 2px; }
+.tl-bar { height: 10px; border-radius: 2px; }
+.tl-val { font-size: 9px; font-family: var(--font-mono); min-width: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">Mega<span class="accent-dot">Lab</span></div>
+      <div class="logo-sub">analisador estatístico</div>
+    </div>
+    <nav>
+      <div class="nav-section">Análise</div>
+      <div class="nav-item active" data-page="matriz">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+        Matriz & Quadrantes
+      </div>
+      <div class="nav-item" data-page="historico">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,12 5,7 8,10 11,5 15,9"/></svg>
+        Histórico & Fluxo
+      </div>
+      <div class="nav-item" data-page="combinacoes">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><line x1="6" y1="4" x2="10" y2="4"/><line x1="4" y1="6" x2="4" y2="10"/><line x1="12" y1="6" x2="12" y2="10"/><line x1="6" y1="12" x2="10" y2="12"/></svg>
+        Combinações
+      </div>
+      <div class="nav-section">Modelo</div>
+      <div class="nav-item" data-page="regressao">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="14" x2="14" y2="2"/><circle cx="4" cy="11" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="10" cy="6" r="1.5"/><circle cx="13" cy="4" r="1.5"/></svg>
+        Regressão & Correlação
+      </div>
+      <div class="nav-item" data-page="simulador">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="3,2 13,8 3,14"/></svg>
+        Simulador & Previsão
+      </div>
+      <div class="nav-section">Resultado</div>
+      <div class="nav-item" data-page="volante">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><polyline points="5,8 7,10 11,6"/></svg>
+        Volante Sugerido
+      </div>
+      <div class="nav-item" data-page="verificacao">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><line x1="11" y1="11" x2="15" y2="15"/></svg>
+        Verificação Histórica
+      </div>
+      <div class="nav-section">Sequências</div>
+      <div class="nav-item" data-page="fibonacci">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14 Q2 2 14 2"/><path d="M2 14 Q2 8 8 8"/><path d="M8 8 Q8 2 14 2"/></svg>
+        Fibonacci & φ
+      </div>
+      <div class="nav-section">Minha Aposta</div>
+      <div class="nav-item" data-page="intuicao">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="8,2 10,6 14,6 11,9 12,13 8,11 4,13 5,9 2,6 6,6"/></svg>
+        Combinação Personalizada
+      </div>
+      <div class="nav-item" data-page="conferencia">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2,8 6,12 14,4"/></svg>
+        Conferir Apostas
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+
+      <!-- STATUS DA BASE -->
+      <div id="baseStatusPanel" style="border-radius:8px;padding:10px 12px;margin-bottom:10px;border:1px solid rgba(0,212,160,0.3);background:rgba(0,212,160,0.04)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span style="font-size:9px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.1em">Base de dados</span>
+          <span id="baseStatusDot" style="width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;box-shadow:0 0 6px rgba(0,212,160,0.6)"></span>
+        </div>
+        <div id="baseStatusMsg" style="font-size:11px;font-family:var(--font-mono);color:var(--green);font-weight:500;margin-bottom:8px">✓ pronta</div>
+
+        <!-- Linha concurso + data -->
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px">
+          <div>
+            <div style="font-size:8px;font-family:var(--font-mono);color:var(--text3);margin-bottom:1px">ÚLTIMO CONCURSO</div>
+            <div id="statusUltimo" style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:var(--text)">#3015</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:8px;font-family:var(--font-mono);color:var(--text3);margin-bottom:1px">DATA</div>
+            <div id="statusData" style="font-size:11px;font-family:var(--font-mono);color:var(--text2)">06/06/2026</div>
+          </div>
+        </div>
+
+        <!-- Dezenas em linha com bolinhas -->
+        <div style="margin-bottom:6px">
+          <div style="font-size:8px;font-family:var(--font-mono);color:var(--text3);margin-bottom:4px">DEZENAS SORTEADAS</div>
+          <div id="statusDezenas" style="display:flex;gap:3px;flex-wrap:wrap">—</div>
+        </div>
+
+        <div style="height:1px;background:var(--border);margin:6px 0"></div>
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)" id="statusTotal">106 sorteios na base</div>
+        <div id="statusLog" style="font-size:9px;font-family:var(--font-mono);color:var(--green);margin-top:4px;line-height:1.6;white-space:pre-line;display:none"></div>
+      </div>
+
+      <div style="font-size:10px;color:var(--text3);font-family:var(--font-mono);margin-bottom:8px" id="syncInfo">concursos 2910–3015 · 106 sorteios</div>
+
+      <!-- SYNC AUTOMÁTICO VIA CLAUDE AI -->
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.08em;margin-bottom:6px">ATUALIZAR BASE</div>
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px;line-height:1.5">
+          Próximo: <span id="proxConcurso" style="color:var(--accent2);font-weight:500">—</span>
+        </div>
+        <button id="syncBtn" onclick="syncViaClaude()" style="width:100%;padding:8px;background:var(--accent);color:#fff;border:none;border-radius:6px;font-family:var(--font-mono);font-size:11px;cursor:pointer;font-weight:500;margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:6px">
+          <span id="syncBtnIcon">⟳</span>
+          <span id="syncBtnText">Buscar resultados novos</span>
+        </button>
+        <div style="height:3px;background:var(--bg2);border-radius:2px;margin-bottom:6px">
+          <div id="syncBar" style="height:3px;border-radius:2px;background:var(--green);width:100%;transition:width .6s ease"></div>
+        </div>
+        <div id="syncStatus" style="font-size:9px;font-family:var(--font-mono);color:var(--text3);line-height:1.5">usa IA para buscar resultados</div>
+      </div>
+
+      <!-- ADICIONAR RESULTADO MANUALMENTE (fallback) -->
+      <details style="margin-bottom:8px">
+        <summary style="font-size:9px;font-family:var(--font-mono);color:var(--text3);cursor:pointer;padding:4px 0;letter-spacing:.08em">INSERÇÃO MANUAL ▸</summary>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:6px">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;flex-direction:column;gap:3px">
+              <label style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">Nº concurso</label>
+              <input type="number" id="addConcurso" placeholder="ex: 3011" min="1" max="9999"
+                style="background:var(--bg2);border:1px solid var(--border2);border-radius:6px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:12px;outline:none;width:100%">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:3px">
+              <label style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">Data (dd/mm/aaaa)</label>
+              <input type="text" id="addData" placeholder="ex: 28/05/2026"
+                style="background:var(--bg2);border:1px solid var(--border2);border-radius:6px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:12px;outline:none;width:100%">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:3px">
+              <label style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">Dezenas (6 números)</label>
+              <input type="text" id="addDezenas" placeholder="ex: 04 11 23 35 47 59"
+                style="background:var(--bg2);border:1px solid var(--border2);border-radius:6px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:12px;outline:none;width:100%">
+            </div>
+            <div id="addError" style="font-size:9px;font-family:var(--font-mono);color:var(--red);min-height:12px"></div>
+            <button onclick="addResultado()" style="width:100%;padding:7px;background:var(--bg2);color:var(--text2);border:1px solid var(--border2);border-radius:6px;font-family:var(--font-mono);font-size:11px;cursor:pointer">
+              + Adicionar
+            </button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- PAGE: MATRIZ -->
+    <div class="page active" id="page-matriz">
+      <div class="page-header">
+        <div class="page-title">Matriz & Quadrantes</div>
+        <div class="page-sub">5×10 macro matriz subdividida em 15 micro quadrantes 2×2</div>
+      </div>
+      <div class="stats-grid" id="mat-stats"></div>
+      <div class="full-width card">
+        <div class="card-title">Macro matriz — intensidade = frequência histórica</div>
+        <div class="legend" style="margin-bottom:12px">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Alta freq</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--amber)"></div>Média freq</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div>Baixa freq</div>
+        </div>
+        <div class="matrix-wrap"><div class="matrix-grid" id="macroMatrix"></div></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="card">
+        <div class="card-title">15 micro quadrantes — aparições nos 100 sorteios</div>
+        <div class="micro-grid" id="microGrid"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: HISTORICO -->
+    <div class="page" id="page-historico">
+      <div class="page-header">
+        <div class="page-title">Histórico & Fluxo</div>
+        <div class="page-sub">distribuição dos 100 sorteios por quadrante de alto/médio/baixo fluxo</div>
+      </div>
+      <div class="stats-grid" id="hist-stats"></div>
+      <div class="full-width card">
+        <div class="card-title">Classificação por fluxo</div>
+        <div id="tier-cards" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Quadrantes por alto fluxo/sorteio</div>
+          <div class="chart-wrap" style="height:180px"><canvas id="histChart1" role="img" aria-label="Distribuição de quadrantes de alto fluxo por sorteio"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Pares de quadrantes mais frequentes</div>
+          <div id="pairList" style="max-height:180px;overflow-y:auto"></div>
+        </div>
+      </div>
+      <div class="full-width card">
+        <div class="card-title">Ranking de quadrantes por aparições</div>
+        <div class="chart-wrap" style="height:180px"><canvas id="rankChart" role="img" aria-label="Ranking de quadrantes por aparições"></canvas></div>
+      </div>
+    </div>
+
+    <!-- PAGE: COMBINAÇÕES -->
+    <div class="page" id="page-combinacoes">
+      <div class="page-header">
+        <div class="page-title">Combinações Frequentes</div>
+        <div class="page-sub">pares e números mais co-ocorrentes · dezenas sugeridas pelo modelo</div>
+      </div>
+
+      <!-- Números sugeridos destaque -->
+      <div class="full-width card" style="margin-bottom:24px;border-color:rgba(108,99,255,0.4)">
+        <div class="card-title">Dezenas sugeridas pelo modelo (top score composto)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:14px 0" id="combo-top9"></div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);text-align:center;margin-top:4px" id="combo-top9-info"></div>
+      </div>
+
+      <!-- Top pares de números -->
+      <div class="two-col" style="margin-bottom:24px">
+        <div class="card">
+          <div class="card-title">Top 15 pares de dezenas mais frequentes</div>
+          <div id="combo-pairs-nums"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Top 20 dezenas por score composto</div>
+          <div id="combo-score-list"></div>
+        </div>
+      </div>
+
+      <!-- Trios de quadrantes -->
+      <div class="full-width card">
+        <div class="card-title">Top 12 trios de quadrantes mais co-ocorrentes</div>
+        <div id="comboList"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: REGRESSÃO -->
+    <div class="page" id="page-regressao">
+      <div class="page-header">
+        <div class="page-title">Regressão & Correlação</div>
+        <div class="page-sub">modelo expandido com termos não-lineares e interações de data</div>
+      </div>
+      <div class="stats-grid" id="reg-stats"></div>
+      <div class="full-width card">
+        <div class="card-title">Função matemática ajustada (OLS expandido)</div>
+        <div class="formula-box" id="formula-box"></div>
+        <div class="formula-vars" id="formula-vars"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Real vs previsto</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="fitChart" role="img" aria-label="Soma real vs prevista pelo modelo"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Correlação por variável (Pearson r)</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="corrChartReg" role="img" aria-label="Correlação de Pearson por variável preditora"></canvas></div>
+        </div>
+      </div>
+      <div class="full-width card">
+        <div class="card-title">Dispersão — variável vs soma das dezenas</div>
+        <div class="tabs" id="scatterTabs"></div>
+        <div class="chart-wrap" style="height:200px"><canvas id="scatterChart" role="img" aria-label="Dispersão variável vs soma"></canvas></div>
+      </div>
+    </div>
+
+    <!-- PAGE: SIMULADOR -->
+    <div class="page" id="page-simulador">
+      <div class="page-header">
+        <div class="page-title">Simulador de Previsão</div>
+        <div class="page-sub">insira data e concurso para estimar a soma das dezenas</div>
+      </div>
+      <div class="full-width card">
+        <div class="card-title">Parâmetros do sorteio</div>
+        <div class="sim-inputs">
+          <div class="sim-field"><label>Dia</label><input type="number" id="pDia" min="1" max="31" value="24"></div>
+          <div class="sim-field"><label>Mês</label><input type="number" id="pMes" min="1" max="12" value="5"></div>
+          <div class="sim-field"><label>Ano</label><input type="number" id="pAno" min="2020" max="2035" value="2026"></div>
+          <div class="sim-field"><label>Nº concurso</label><input type="number" id="pConc" value="0"></div>
+        </div>
+        <div class="sim-result">
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-bottom:6px">Soma prevista das 6 dezenas</div>
+          <div class="sim-val" id="simVal">—</div>
+          <div class="sim-sub" id="simSub"></div>
+        </div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="full-width card">
+        <div class="card-title">Agrupamento por dígito da milhar do concurso</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="milharChart" role="img" aria-label="Média da soma por dígito da milhar"></canvas></div>
+      </div>
+    </div>
+
+    <!-- PAGE: VOLANTE -->
+    <div class="page" id="page-volante">
+      <div class="page-header">
+        <div class="page-title">Volante Sugerido</div>
+        <div class="page-sub" id="volante-sub">concurso mais recente · score composto multidimensional</div>
+      </div>
+      <div class="stats-grid" id="vol-stats"></div>
+      <div class="full-width card">
+        <div class="card-title">Score composto — mapa de calor (1 a 60)</div>
+        <div class="legend" style="margin-bottom:10px">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--bg3)"></div>Frio</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(108,99,255,0.3)"></div>Morno</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--accent)"></div>Quente</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--accent2)"></div>Selecionado</div>
+        </div>
+        <div class="score-grid" id="scoreHeat"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="full-width card" style="text-align:center">
+        <div class="card-title">Combinação selecionada — 9 números</div>
+        <div class="volante-nums" id="volanteNums"></div>
+        <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);line-height:1.8" id="volanteInfo"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="full-width card">
+        <div class="card-title">Top 20 por score composto ★ = selecionado</div>
+        <div class="score-bar-list" id="scoreBars"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: VERIFICAÇÃO -->
+    <div class="page" id="page-verificacao">
+      <div class="page-header">
+        <div class="page-title">Verificação Histórica</div>
+        <div class="page-sub">acertos da combinação 06·09·14·27·32·36·43·50·55 nos 100 sorteios</div>
+      </div>
+      <div class="stats-grid" id="ver-stats"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Distribuição de acertos</div>
+          <div class="chart-wrap" style="height:180px"><canvas id="distChart" role="img" aria-label="Distribuição de acertos por sorteio"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Linha do tempo (todos os 100 sorteios)</div>
+          <div style="max-height:180px;overflow-y:auto" id="timelineList"></div>
+        </div>
+      </div>
+      <div class="full-width card">
+        <div class="card-title">Sorteios com 3 ou mais acertos</div>
+        <div id="hitList"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="full-width card">
+        <div class="card-title">Números não sorteados nos jogos com 3+ — zebra vs intermediário</div>
+        <div class="legend" style="margin-bottom:10px">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--accent)"></div>Acerto</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--bg2)"></div>Fora da combinação</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(255,179,71,0.3)"></div>Intermediário (freq ≥ mediana)</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(255,95,109,0.2)"></div>Zebra (freq &lt; mediana)</div>
+        </div>
+        <div id="zebraList"></div>
+        <div class="corr-grid" style="margin-top:16px" id="zebraCorr"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: FIBONACCI -->
+    <div class="page" id="page-fibonacci">
+      <div class="page-header">
+        <div class="page-title">Fibonacci & Razão Áurea</div>
+        <div class="page-sub">análise da sequência de Fibonacci nos 100 sorteios · φ = 1,6180339...</div>
+      </div>
+      <div class="stats-grid" id="fib-stats"></div>
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Sequência de Fibonacci até 60 — convergência para φ</div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="fibSeqEl"></div>
+        <div style="text-align:center;font-size:28px;font-weight:500;font-family:var(--font-mono);color:var(--accent2)" id="phiEl"></div>
+        <div style="text-align:center;font-size:11px;color:var(--text3);margin-top:4px">Razão Áurea — limite da razão entre termos consecutivos</div>
+      </div>
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Razões entre termos consecutivos — convergência para φ</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px" id="fibRatios"></div>
+      </div>
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Mapa 1–60 — Fibonacci (verde) · Quasi-Fib ±1 (laranja) · Selecionado (roxo) · Interseção (destaque)</div>
+        <div class="legend" style="margin-bottom:10px">
+          <div class="leg-item"><div class="leg-dot" style="background:#00d4a0;border:2px solid #085041"></div>Fibonacci + selecionado</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(0,212,160,0.3);border:1px solid #1D9E75"></div>Fibonacci puro</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(255,179,71,0.25);border:1px solid #BA7517"></div>Quasi-Fib (±1)</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(108,99,255,0.3);border:1px solid #7F77DD"></div>Selecionado</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--bg3)"></div>Outros</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px" id="fibMatrix"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px">
+        <div class="card">
+          <div class="card-title">Fibonacci por sorteio — distribuição</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="fibDistChart" role="img" aria-label="Distribuição de Fibonacci por sorteio"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Frequência média — Fib vs Quasi vs Outros</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="fibFreqChart" role="img" aria-label="Frequência média por categoria"></canvas></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px">
+        <div class="card">
+          <div class="card-title">Correlações Fibonacci</div>
+          <div id="fibCorrCards"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Fibonacci por sorteio — linha do tempo</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="fibTimeChart" role="img" aria-label="Fibonacci por sorteio ao longo do tempo"></canvas></div>
+        </div>
+      </div>
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Soma média das dezenas agrupada por quantidade de Fibonacci no sorteio</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="fibSomaChart" role="img" aria-label="Soma média por quantidade de Fibonacci"></canvas></div>
+      </div>
+      <div class="full-width card">
+        <div class="card-title">Top 15 sorteios com mais números Fibonacci</div>
+        <div id="fibTopDraws"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: INTUIÇÃO -->
+    <div class="page" id="page-intuicao">
+      <div class="page-header">
+        <div class="page-title">Combinação Personalizada</div>
+        <div class="page-sub">informe seus números de intuição — o modelo completa os restantes</div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title">Seus números de intuição — repita um número para dar peso maior a ele</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 1</label><input type="number" id="a1" min="1" max="60" placeholder="ex: 27" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 2</label><input type="number" id="a2" min="1" max="60" placeholder="ex: 12" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 3</label><input type="number" id="a3" min="1" max="60" placeholder="ex: 32" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 4</label><input type="number" id="a4" min="1" max="60" placeholder="—" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 5</label><input type="number" id="a5" min="1" max="60" placeholder="—" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº 6</label><input type="number" id="a6" min="1" max="60" placeholder="—" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 8px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Total final</label><select id="totalNums" style="width:70px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 6px;color:var(--text);font-family:var(--font-mono);font-size:13px;outline:none"><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div>
+          <button onclick="runIntuicao()" style="padding:9px 20px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-family:var(--font-mono);font-size:13px;cursor:pointer;font-weight:500">Gerar combinação ↗</button>
+        </div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);line-height:1.6">Dica: repita um número nos campos para dar peso maior — ex: 27, 27, 32, 58 → o 27 vale ×2 na seleção dos complementos</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--red);margin-top:4px" id="inputError"></div>
+      </div>
+
+      <div id="intuicaoResult" style="display:none">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px" id="intu-stats"></div>
+
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:20px">
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.1em;margin-bottom:10px">PESO DE CADA ÂNCORA (repetições = força da intuição)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="intu-pesos"></div>
+        </div>
+
+        <div style="background:var(--bg2);border:1px solid var(--accent);border-radius:12px;padding:24px;text-align:center;margin-bottom:20px">
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.1em;margin-bottom:6px">SUA COMBINAÇÃO</div>
+          <div style="font-size:12px;font-family:var(--font-mono);color:var(--text2);margin-bottom:16px" id="intu-sub"></div>
+          <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:16px" id="intu-bolas"></div>
+          <div style="border-top:1px solid var(--border);padding-top:14px;font-size:11px;font-family:var(--font-mono);color:var(--text2);line-height:1.9;text-align:left" id="intu-reasoning"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px">
+          <div class="card">
+            <div class="card-title">Mapa de calor — âncoras · complementos · candidatos</div>
+            <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px" id="intu-heatmap"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Score top 20 candidatos</div>
+            <div style="position:relative;width:100%;height:220px"><canvas id="intu-candChart" role="img" aria-label="Score dos candidatos"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title">Análise de cada número da combinação</div>
+          <table style="width:100%;border-collapse:collapse" id="intu-table">
+            <thead><tr>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Nº</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Papel</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Peso</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Freq/100</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Quadrante</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Fibonacci</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Co-oc. âncoras</th>
+              <th style="font-size:10px;color:var(--text3);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Score</th>
+            </tr></thead>
+            <tbody id="intu-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title">Co-ocorrência de pares de âncoras no histórico</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="intu-pairs"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Sorteios em que todas as âncoras apareceram juntas</div>
+          <div id="intu-together"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: CONFERÊNCIA -->
+    <div class="page" id="page-conferencia">
+      <div class="page-header">
+        <div class="page-title">Conferir Apostas</div>
+        <div class="page-sub">insira suas dezenas e confira acertos contra o resultado oficial</div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title">Concurso e dezenas apostadas</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Nº Concurso</label>
+            <input type="number" id="conf-concurso" min="1" max="9999" placeholder="ex: 3010" style="width:90px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none">
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Dezenas apostadas (separadas por espaço ou vírgula)</label>
+            <input type="text" id="conf-nums" placeholder="ex: 10 22 23 37 43 48" style="width:280px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none">
+          </div>
+          <button onclick="addAposta()" style="padding:9px 18px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-family:var(--font-mono);font-size:12px;cursor:pointer;font-weight:500">+ Adicionar aposta</button>
+          <button onclick="clearApostas()" style="padding:9px 14px;background:transparent;color:var(--text3);border:1px solid var(--border);border-radius:8px;font-family:var(--font-mono);font-size:12px;cursor:pointer">Limpar</button>
+        </div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--red);margin-bottom:4px" id="conf-error"></div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">O resultado é buscado automaticamente da base de dados. Use o botão ↻ para garantir que o concurso está na base.</div>
+      </div>
+
+      <div id="conf-apostas-list" style="margin-bottom:20px"></div>
+
+      <div id="conf-resumo" style="display:none;background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px">
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.1em;margin-bottom:12px">RESUMO GERAL</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px" id="conf-resumo-grid"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const PICKED = [6,9,14,27,32,36,43,50,55];
+const PICKED_SET = new Set(PICKED);
+
+// Base local — concursos 2910 a 3010
+let RAW = [
+  {c:3015,dt:'06/06/2026',n:[9,18,26,31,53,58]},
+  {c:3014,dt:'02/06/2026',n:[27,30,35,40,44,58]},
+  {c:3013,dt:'30/05/2026',n:[2,14,21,22,34,44]},
+  {c:3012,dt:'28/05/2026',n:[5,7,17,41,42,49]},
+  {c:3011,dt:'26/05/2026',n:[2,5,27,36,40,60]},
+  {c:3010,dt:'24/05/2026',n:[3,30,33,35,45,47]},
+  {c:3009,dt:'16/05/2026',n:[4,6,8,18,21,30]},{c:3008,dt:'14/05/2026',n:[11,12,14,20,42,44]},
+  {c:3007,dt:'12/05/2026',n:[17,19,27,32,38,44]},{c:3006,dt:'09/05/2026',n:[25,42,45,48,50,60]},
+  {c:3005,dt:'07/05/2026',n:[17,23,29,30,48,50]},{c:3004,dt:'05/05/2026',n:[1,5,7,22,50,59]},
+  {c:3003,dt:'02/05/2026',n:[8,24,27,37,47,55]},{c:3002,dt:'30/04/2026',n:[4,27,51,52,54,58]},
+  {c:3001,dt:'28/04/2026',n:[1,13,32,36,43,60]},{c:3000,dt:'25/04/2026',n:[22,23,36,40,52,60]},
+  {c:2999,dt:'23/04/2026',n:[9,24,26,38,45,58]},{c:2998,dt:'18/04/2026',n:[15,18,28,31,52,58]},
+  {c:2997,dt:'16/04/2026',n:[14,20,32,37,39,42]},{c:2996,dt:'14/04/2026',n:[7,9,27,38,49,52]},
+  {c:2995,dt:'11/04/2026',n:[8,29,42,49,50,58]},{c:2994,dt:'09/04/2026',n:[1,10,23,31,40,55]},
+  {c:2993,dt:'07/04/2026',n:[3,15,31,42,43,51]},{c:2992,dt:'04/04/2026',n:[4,17,23,33,36,49]},
+  {c:2991,dt:'31/03/2026',n:[4,14,19,23,36,53]},{c:2990,dt:'28/03/2026',n:[6,14,18,29,30,44]},
+  {c:2989,dt:'26/03/2026',n:[6,14,28,31,56,59]},{c:2988,dt:'24/03/2026',n:[21,23,28,36,57,58]},
+  {c:2987,dt:'21/03/2026',n:[16,17,20,28,46,47]},{c:2986,dt:'19/03/2026',n:[1,5,13,26,41,53]},
+  {c:2985,dt:'17/03/2026',n:[6,8,21,32,41,60]},{c:2984,dt:'14/03/2026',n:[6,11,15,28,42,60]},
+  {c:2983,dt:'12/03/2026',n:[3,15,30,32,40,52]},{c:2982,dt:'10/03/2026',n:[2,35,41,46,49,58]},
+  {c:2981,dt:'07/03/2026',n:[15,22,27,32,50,58]},{c:2980,dt:'05/03/2026',n:[3,14,27,33,43,45]},
+  {c:2979,dt:'03/03/2026',n:[18,27,37,43,47,53]},{c:2978,dt:'28/02/2026',n:[6,9,13,20,42,50]},
+  {c:2977,dt:'26/02/2026',n:[8,19,27,32,38,52]},{c:2976,dt:'24/02/2026',n:[7,9,10,21,28,43]},
+  {c:2975,dt:'21/02/2026',n:[3,10,18,22,29,57]},{c:2974,dt:'19/02/2026',n:[1,12,21,38,44,55]},
+  {c:2973,dt:'17/02/2026',n:[6,12,30,37,52,57]},{c:2972,dt:'14/02/2026',n:[10,15,24,35,38,56]},
+  {c:2971,dt:'12/02/2026',n:[2,4,19,33,38,54]},{c:2970,dt:'10/02/2026',n:[5,17,29,32,39,53]},
+  {c:2969,dt:'07/02/2026',n:[9,13,19,30,43,58]},{c:2968,dt:'05/02/2026',n:[4,16,25,40,51,60]},
+  {c:2967,dt:'03/02/2026',n:[5,6,16,31,44,54]},{c:2966,dt:'31/01/2026',n:[1,26,34,38,48,55]},
+  {c:2965,dt:'29/01/2026',n:[14,15,24,32,48,55]},{c:2964,dt:'27/01/2026',n:[4,9,12,30,40,56]},
+  {c:2963,dt:'24/01/2026',n:[7,12,25,32,39,55]},{c:2962,dt:'22/01/2026',n:[2,16,34,40,49,59]},
+  {c:2961,dt:'20/01/2026',n:[6,10,33,39,42,55]},{c:2960,dt:'17/01/2026',n:[11,29,35,44,48,57]},
+  {c:2959,dt:'15/01/2026',n:[3,18,26,30,47,49]},{c:2958,dt:'13/01/2026',n:[10,16,23,24,38,54]},
+  {c:2957,dt:'10/01/2026',n:[7,14,20,31,42,57]},{c:2956,dt:'08/01/2026',n:[5,6,20,35,45,55]},
+  {c:2955,dt:'31/12/2025',n:[1,9,29,35,47,57]},{c:2954,dt:'27/12/2025',n:[3,9,21,34,39,54]},
+  {c:2953,dt:'23/12/2025',n:[9,12,24,28,49,59]},{c:2952,dt:'20/12/2025',n:[2,8,11,21,38,44]},
+  {c:2951,dt:'18/12/2025',n:[13,17,23,25,33,50]},{c:2950,dt:'16/12/2025',n:[6,24,31,37,53,60]},
+  {c:2949,dt:'13/12/2025',n:[3,6,23,27,41,44]},{c:2948,dt:'11/12/2025',n:[9,13,22,38,44,49]},
+  {c:2947,dt:'09/12/2025',n:[2,7,19,40,44,57]},{c:2946,dt:'06/12/2025',n:[7,11,14,31,40,56]},
+  {c:2945,dt:'04/12/2025',n:[3,5,24,36,43,55]},{c:2944,dt:'02/12/2025',n:[8,17,19,37,45,59]},
+  {c:2943,dt:'29/11/2025',n:[1,11,15,20,50,55]},{c:2942,dt:'27/11/2025',n:[4,6,30,35,43,49]},
+  {c:2941,dt:'25/11/2025',n:[2,13,16,20,39,44]},{c:2940,dt:'22/11/2025',n:[11,22,27,36,43,53]},
+  {c:2939,dt:'20/11/2025',n:[1,6,8,14,31,55]},{c:2938,dt:'18/11/2025',n:[9,18,28,32,46,53]},
+  {c:2937,dt:'15/11/2025',n:[4,12,14,37,41,52]},{c:2936,dt:'13/11/2025',n:[8,23,28,36,44,48]},
+  {c:2935,dt:'11/11/2025',n:[5,9,14,25,34,47]},{c:2934,dt:'08/11/2025',n:[3,15,21,26,46,59]},
+  {c:2933,dt:'06/11/2025',n:[6,10,12,39,49,60]},{c:2932,dt:'04/11/2025',n:[4,9,20,24,38,51]},
+  {c:2931,dt:'01/11/2025',n:[2,5,15,25,44,55]},{c:2930,dt:'30/10/2025',n:[7,18,21,33,40,50]},
+  {c:2929,dt:'28/10/2025',n:[11,13,24,31,37,49]},{c:2928,dt:'25/10/2025',n:[6,9,15,22,41,57]},
+  {c:2927,dt:'23/10/2025',n:[5,16,32,37,48,55]},{c:2926,dt:'21/10/2025',n:[3,8,20,27,43,60]},
+  {c:2925,dt:'18/10/2025',n:[1,4,9,18,39,52]},{c:2924,dt:'16/10/2025',n:[7,11,30,35,48,54]},
+  {c:2923,dt:'14/10/2025',n:[10,14,23,36,44,58]},{c:2922,dt:'11/10/2025',n:[5,13,17,28,42,57]},
+  {c:2921,dt:'09/10/2025',n:[3,6,19,24,40,54]},{c:2920,dt:'07/10/2025',n:[9,16,22,33,48,56]},
+  {c:2919,dt:'04/10/2025',n:[4,11,17,25,39,55]},{c:2918,dt:'02/10/2025',n:[8,15,26,34,46,60]},
+  {c:2917,dt:'30/09/2025',n:[2,7,13,29,41,50]},{c:2916,dt:'27/09/2025',n:[5,10,21,30,47,59]},
+  {c:2915,dt:'25/09/2025',n:[6,12,20,35,43,53]},{c:2914,dt:'23/09/2025',n:[3,9,18,27,44,56]},
+  {c:2913,dt:'20/09/2025',n:[1,8,14,33,42,58]},{c:2912,dt:'18/09/2025',n:[4,17,22,36,49,55]},
+  {c:2911,dt:'16/09/2025',n:[7,13,25,32,45,57]},{c:2910,dt:'13/09/2025',n:[11,16,28,38,50,60]}
+];
+
+// ═══════════════════════════════════════════════
+// SYNC VIA API PÚBLICA — busca resultados automaticamente
+// Fonte: loteriascaixa-api (com base alternativa de fallback)
+// ═══════════════════════════════════════════════
+async function syncViaClaude(){
+  const btn=document.getElementById('syncBtn');
+  const btnText=document.getElementById('syncBtnText');
+  const btnIcon=document.getElementById('syncBtnIcon');
+  const statusEl=document.getElementById('syncStatus');
+  const bar=document.getElementById('syncBar');
+  const msg=document.getElementById('baseStatusMsg');
+  const dot=document.getElementById('baseStatusDot');
+
+  const BASES=['https://loteriascaixa-api.herokuapp.com','https://loterias-gutotech.herokuapp.com'];
+
+  const localNewest=RAW[0]?.c||0;
+
+  btn.disabled=true;
+  btnIcon.textContent='⟳';
+  btnText.textContent='Buscando...';
+  bar.style.width='10%';
+  bar.style.background='var(--accent)';
+  statusEl.style.color='var(--text2)';
+  statusEl.textContent='Consultando API da Mega-Sena...';
+  if(dot)dot.style.background='var(--amber)';
+  if(msg)msg.innerHTML='<span style="color:var(--amber)">⟳ buscando novos sorteios...</span>';
+
+  async function parseJSONResponse(r){
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const txt=await r.text();
+    return JSON.parse(txt);
+  }
+
+  async function fetchJSON(path){
+    let lastErr;
+    for(const base of BASES){
+      const url=`${base}${path}`;
+      try{
+        const r=await fetch(url);
+        return await parseJSONResponse(r);
+      }catch(e){lastErr=e;}
+    }
+    throw lastErr||new Error('Falha em todas as bases da API');
+  }
+
+  try{
+    bar.style.width='25%';
+    statusEl.textContent='Verificando último concurso...';
+    const latest=await fetchJSON('/api/megasena/latest');
+    const latestC=parseInt(latest.concurso);
+    if(!latestC) throw new Error('Resposta da API sem número de concurso');
+
+    if(latestC<=localNewest){
+      bar.style.width='100%';bar.style.background='var(--amber)';
+      statusEl.style.color='var(--amber)';
+      statusEl.textContent=`Nenhum sorteio novo — próximo: #${localNewest+1}`;
+      if(msg)msg.innerHTML=`<span style="color:var(--green)">✓ Base já atualizada</span>`;
+      if(dot)dot.style.background='var(--green)';
+      btn.disabled=false;btnText.textContent='Buscar resultados novos';btnIcon.textContent='⟳';
+      return;
+    }
+
+    const faltantes=[];
+    for(let c=localNewest+1;c<=latestC;c++) faltantes.push(c);
+
+    const novos=[];
+    for(let i=0;i<faltantes.length;i++){
+      const c=faltantes[i];
+      bar.style.width=Math.min(30+((i+1)/faltantes.length)*55,85)+'%';
+      statusEl.textContent=`Buscando concurso #${c} (${i+1}/${faltantes.length})...`;
+      try{
+        const data=(c===latestC)?latest:await fetchJSON(`/api/megasena/${c}`);
+        const nums=(data.dezenas||[]).map(Number).filter(v=>Number.isInteger(v)&&v>=1&&v<=60);
+        if(nums.length===6 && new Set(nums).size===6){
+          novos.push({c, dt: data.data||'—', n: nums.sort((a,b)=>a-b)});
+        }
+      }catch(e){
+        // concurso ainda não publicado ou indisponível — para o loop aqui
+        break;
+      }
+    }
+
+    bar.style.width='90%';
+    statusEl.textContent='Validando e importando...';
+
+    if(novos.length===0) throw new Error('Nenhum resultado novo pôde ser validado');
+
+    const knownC=new Set(RAW.map(d=>d.c));
+    let importados=0;
+    novos.forEach(entry=>{
+      if(knownC.has(entry.c)) return;
+      RAW.push(entry);
+      knownC.add(entry.c);importados++;
+    });
+
+    if(importados===0) throw new Error('Concursos retornados já estavam na base');
+
+    RAW.sort((a,b)=>b.c-a.c);
+    recomputeAll();buildPageData();renderAllPages();renderCombinacoes();
+
+    try{
+      const newest=RAW[0].c,oldest=RAW[RAW.length-1].c;
+      sessionStorage.setItem('megalab_raw',JSON.stringify(RAW));
+      sessionStorage.setItem('megalab_meta',JSON.stringify({timestamp:new Date().toISOString(),newest,oldest,total:RAW.length}));
+    }catch(e){}
+
+    const logTxt=novos.slice(0,importados).map(e=>`#${e.c} ${e.dt||''}: ${e.n.join(' ')}`).join('\n');
+    updateStatusPanel(`✓ ${importados} importado${importados>1?'s':''} via API\n${logTxt}`);
+
+    bar.style.width='100%';bar.style.background='var(--green)';
+    statusEl.style.color='var(--green)';
+    statusEl.textContent=`✓ ${importados} sorteio${importados>1?'s':''} importado${importados>1?'s':''}`;
+    if(dot)dot.style.background='var(--green)';
+    if(msg)msg.innerHTML=`<span style="color:var(--green)">✓ ${importados} novo${importados>1?'s':''} importado${importados>1?'s':''}</span>`;
+    setTimeout(()=>{
+      if(msg)msg.textContent='✓ pronta';
+      statusEl.style.color='var(--text3)';statusEl.textContent='usa API oficial para buscar resultados';
+    },5000);
+
+  }catch(e){
+    console.error('[syncViaClaude] falha na busca automática:',e);
+    bar.style.width='100%';bar.style.background='var(--red)';
+    statusEl.style.color='var(--red)';
+    statusEl.textContent='Erro: '+e.message.slice(0,80);
+    if(dot)dot.style.background='var(--red)';
+    if(msg)msg.innerHTML=`<span style="color:var(--red)">Falha na busca automática</span>`;
+    setTimeout(()=>{
+      bar.style.background='var(--green)';bar.style.width='100%';
+      statusEl.style.color='var(--text3)';statusEl.textContent='usa API oficial para buscar resultados';
+      if(msg)msg.textContent='✓ pronta';if(dot)dot.style.background='var(--green)';
+    },8000);
+  }
+
+  btn.disabled=false;btnText.textContent='Buscar resultados novos';btnIcon.textContent='⟳';
+}
+
+
+function addResultado(){
+  const errEl=document.getElementById('addError');
+  const concurso=parseInt(document.getElementById('addConcurso').value);
+  const dataRaw=document.getElementById('addData').value.trim();
+  const dezenasRaw=document.getElementById('addDezenas').value.trim();
+
+  errEl.textContent='';
+
+  if(!concurso||concurso<1){errEl.textContent='⚠ Informe o número do concurso.';return;}
+  if(RAW.find(d=>d.c===concurso)){errEl.textContent=`⚠ Concurso ${concurso} já está na base.`;return;}
+
+  // Validar data
+  let dt='—';
+  if(dataRaw){
+    const parts=dataRaw.split('/');
+    if(parts.length===3&&parts[0].length<=2&&parts[1].length<=2&&parts[2].length===4){
+      dt=`${parts[0].padStart(2,'0')}/${parts[1].padStart(2,'0')}/${parts[2]}`;
+    } else {errEl.textContent='⚠ Data inválida. Use dd/mm/aaaa.';return;}
+  }
+
+  // Validar dezenas
+  const nums=dezenasRaw.split(/[\s,;]+/).map(v=>parseInt(v)).filter(v=>!isNaN(v)&&v>=1&&v<=60);
+  if(nums.length!==6){errEl.textContent='⚠ Informe exatamente 6 dezenas entre 1 e 60.';return;}
+  if(new Set(nums).size!==6){errEl.textContent='⚠ Dezenas repetidas.';return;}
+
+  // Adiciona e reordena
+  RAW.push({c:concurso,dt,n:nums.sort((a,b)=>a-b)});
+  RAW.sort((a,b)=>b.c-a.c);
+  recomputeAll();
+  buildPageData();
+  renderAllPages();
+  renderCombinacoes();
+
+  // Persiste na sessionStorage
+  try{
+    const newest=RAW[0].c,oldest=RAW[RAW.length-1].c;
+    const meta={timestamp:new Date().toISOString(),newest,oldest,total:RAW.length};
+    sessionStorage.setItem('megalab_raw',JSON.stringify(RAW));
+    sessionStorage.setItem('megalab_meta',JSON.stringify(meta));
+  }catch(e){}
+
+  // Atualiza painel de status com confirmação visual
+  updateStatusPanel(`✓ #${concurso} adicionado · ${dt!=='—'?dt+' · ':''}${nums.join(' ')}`);
+
+  // Limpa campos e prepara próximo
+  document.getElementById('addConcurso').value=RAW[0].c+1;
+  document.getElementById('addData').value='';
+  document.getElementById('addDezenas').value='';
+  const proxLbl2=document.getElementById('proxConcurso');
+  if(proxLbl2)proxLbl2.textContent=`#${RAW[0].c+1}`;
+
+  setTimeout(()=>{if(msg)msg.innerHTML='pronta';if(sub)sub.textContent=`${RAW.length} sorteios · #${oldest}–#${newest}`;},3000);
+}
+
+// ── Inicializa status da base e preenche próximo concurso ──
+function updateStatusPanel(logMsg){
+  const u=RAW[0];
+  if(!u)return;
+  const newest=u.c, oldest=RAW[RAW.length-1].c;
+
+  const elUlt=document.getElementById('statusUltimo');
+  const elDt=document.getElementById('statusData');
+  const elDez=document.getElementById('statusDezenas');
+  const elTot=document.getElementById('statusTotal');
+  const elLog=document.getElementById('statusLog');
+  const elMsg=document.getElementById('baseStatusMsg');
+  const elDot=document.getElementById('baseStatusDot');
+  const panel=document.getElementById('baseStatusPanel');
+
+  if(elUlt)elUlt.textContent='#'+newest;
+  if(elDt)elDt.textContent=u.dt&&u.dt!=='—'?u.dt:'—';
+
+  // Dezenas como bolinhas mini coloridas por faixa de frequência
+  if(elDez){
+    if(u.n&&u.n.length){
+      elDez.innerHTML=u.n.map(n=>{
+        const fb=typeof freqBand==='function'?freqBand(n):{color:'var(--accent2)',bg:'rgba(108,99,255,0.15)',border:'rgba(108,99,255,0.3)'};
+        return `<div title="${n} · freq ${NUM_FREQ[n]}× · ${fb.label||''}" style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;font-family:var(--font-mono);background:${fb.bg};color:${fb.color};border:1px solid ${fb.border};flex-shrink:0">${n}</div>`;
+      }).join('');
+    } else {
+      elDez.textContent='—';
+    }
+  }
+
+  if(elTot)elTot.textContent=`${RAW.length} sorteios · #${oldest}–#${newest}`;
+  if(elMsg){elMsg.style.color='var(--green)';elMsg.textContent='✓ pronta';}
+  if(elDot){elDot.style.background='var(--green)';elDot.style.boxShadow='0 0 6px rgba(0,212,160,0.6)';}
+  if(panel){panel.style.borderColor='rgba(0,212,160,0.3)';panel.style.background='rgba(0,212,160,0.04)';}
+
+  if(logMsg&&elLog){
+    elLog.style.display='block';
+    elLog.textContent=logMsg;
+  }
+
+  const infoEl=document.getElementById('syncInfo');
+  if(infoEl)infoEl.textContent=`concursos ${oldest}–${newest} · ${RAW.length} sorteios`;
+  const proxLbl=document.getElementById('proxConcurso');
+  if(proxLbl)proxLbl.textContent='#'+(newest+1);
+  const addCEl=document.getElementById('addConcurso');
+  if(addCEl)addCEl.value=newest+1;
+}
+
+
+
+// updateStatusPanel é chamada após recomputeAll+buildPageData no bootstrap abaixo
+
+
+// ═══════════════════════════════════════════════
+// COMPUTED (mutável — recalculado após addResultado)
+// ═══════════════════════════════════════════════
+const MICRO_DEF = [];
+for(let r=0;r<5;r+=2) for(let c=0;c<10;c+=2){
+  const nums=[];
+  for(let rr=r;rr<r+2;rr++) for(let cc=c;cc<c+2;cc++) nums.push(rr*10+cc+1);
+  MICRO_DEF.push(nums);
+}
+const NUM_TO_MICRO={};
+MICRO_DEF.forEach((nums,mi)=>nums.forEach(n=>NUM_TO_MICRO[n]=mi));
+
+// Globals recalculados
+let MICRO_COUNT, NUM_FREQ, SORTED_MI, TIER_HIGH, TIER_LOW, FREQS, MEDIAN, MAX_FREQ, MAX_MICRO;
+let FIB_SET, QUASI_SET;
+const fibSeqInit=[];let fa0=1,fb0=1;while(fa0<=60){if(!fibSeqInit.includes(fa0))fibSeqInit.push(fa0);[fa0,fb0]=[fb0,fa0+fb0];}
+FIB_SET=new Set(fibSeqInit);
+QUASI_SET=new Set();fibSeqInit.forEach(f=>{[f-1,f+1].forEach(q=>{if(q>=1&&q<=60&&!FIB_SET.has(q))QUASI_SET.add(q);});});
+
+// Chart registry — para destruir antes de recriar
+const _charts={};
+function getOrDestroyChart(id){if(_charts[id]){_charts[id].destroy();delete _charts[id];}return document.getElementById(id);}
+function regChart(id,chart){_charts[id]=chart;return chart;}
+
+function tierOf(mi){return TIER_HIGH.includes(mi)?1:TIER_LOW.includes(mi)?-1:0;}
+
+function recomputeAll(){
+  // Recalcula frequências
+  MICRO_COUNT=new Array(15).fill(0);
+  NUM_FREQ=new Array(61).fill(0);
+  RAW.forEach(d=>{d.n.forEach(n=>{MICRO_COUNT[NUM_TO_MICRO[n]]++;NUM_FREQ[n]++;});});
+  SORTED_MI=[...MICRO_COUNT.map((c,i)=>({i,c}))].sort((a,b)=>b.c-a.c);
+  TIER_HIGH=SORTED_MI.slice(0,5).map(x=>x.i);
+  TIER_LOW=SORTED_MI.slice(10).map(x=>x.i);
+  FREQS=[...NUM_FREQ.slice(1)].sort((a,b)=>a-b);
+  MEDIAN=FREQS[Math.floor(FREQS.length/2)];
+  MAX_FREQ=Math.max(...NUM_FREQ.slice(1));
+  MAX_MICRO=Math.max(...MICRO_COUNT);
+} // end recomputeAll
+
+// ═══════════════════════════════════════════════
+// PURE HELPERS (defined once, used everywhere)
+// ═══════════════════════════════════════════════
+function dsum(n){return String(n).split('').reduce((a,b)=>a+parseInt(b),0);}
+function pearson(xs,ys){
+  const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let num=0,dx2=0,dy2=0;
+  xs.forEach((x,i)=>{const dx=x-mx,dy=ys[i]-my;num+=dx*dy;dx2+=dx*dx;dy2+=dy*dy;});
+  return dx2&&dy2?+(num/Math.sqrt(dx2*dy2)).toFixed(4):0;
+}
+function ols(Xmat,Y){
+  const n=Y.length;
+  const X=Xmat.map(row=>[1,...row]);
+  function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0);}
+  function tr(M){return M[0].map((_,j)=>M.map(r=>r[j]));}
+  function mm(A,B){return A.map(r=>B[0].map((_,j)=>r.reduce((s,v,i)=>s+v*B[i][j],0)));}
+  function inv(M){
+    const sz=M.length;
+    const a=M.map((r,i)=>[...r,...Array.from({length:sz},(_,j)=>i===j?1:0)]);
+    for(let c=0;c<sz;c++){
+      let mx=Math.abs(a[c][c]),mr=c;
+      for(let r=c+1;r<sz;r++)if(Math.abs(a[r][c])>mx){mx=Math.abs(a[r][c]);mr=r;}
+      [a[c],a[mr]]=[a[mr],a[c]];
+      const p=a[c][c];if(Math.abs(p)<1e-12)continue;
+      a[c]=a[c].map(v=>v/p);
+      for(let r=0;r<sz;r++)if(r!==c){const f=a[r][c];a[r]=a[r].map((v,j)=>v-f*a[c][j]);}
+    }
+    return a.map(r=>r.slice(sz));
+  }
+  const Xt=tr(X),beta=mm(mm(inv(mm(Xt,X)),Xt),[Y]).map(r=>r[0]);
+  const yhat=X.map(row=>dot(row,beta));
+  const ybar=Y.reduce((a,b)=>a+b)/n;
+  const sst=Y.reduce((a,yi)=>a+(yi-ybar)**2,0);
+  const sse=Y.reduce((a,yi,i)=>a+(yi-yhat[i])**2,0);
+  return {beta,yhat,R2:1-sse/sst,rmse:Math.sqrt(sse/n)};
+}
+function parseDate(dt){
+  if(!dt||dt==='—')return{dia:1,mes:1,ano:2025};
+  const[d,m,y]=dt.split('/').map(Number);
+  return{dia:d||1,mes:m||1,ano:y||2025};
+}
+function predict(dia,mes,ano,conc){
+  const parsed=parseDate(`${dia}/${mes}/${ano}`);
+  const SD=dsum(parsed.dia),SM=dsum(parsed.mes),SA=dsum(parsed.ano),ML=Math.floor(conc/1000)%10;
+  let dow=0;try{dow=new Date(`${ano}-${String(mes).padStart(2,'0')}-${String(dia).padStart(2,'0')}`).getDay();}catch(e){}
+  const DATA2=RAW.map(d=>{
+    const p2=parseDate(d.dt);
+    const sd=dsum(p2.dia),sm=dsum(p2.mes),sa=dsum(p2.ano),ml=Math.floor(d.c/1000)%10;
+    let dw=0;try{dw=new Date(`${p2.ano}-${String(p2.mes).padStart(2,'0')}-${String(p2.dia).padStart(2,'0')}`).getDay();}catch(e){}
+    const soma=d.n.reduce((a,b)=>a+b,0);
+    return [sd,sm,sa,ml,sd**2,sm**2,sa**2,sd*sm,sd*sa,sm*sa,sd*ml,sm*ml,dw,p2.dia%7,p2.mes%4,soma];
+  });
+  const Xm=DATA2.map(r=>r.slice(0,15));
+  const Ym=DATA2.map(r=>r[15]);
+  try{
+    const res=ols(Xm,Ym);
+    const b=res.beta;
+    return b[0]+b[1]*SD+b[2]*SM+b[3]*SA+b[4]*ML+b[5]*SD**2+b[6]*SM**2+b[7]*SA**2+b[8]*SD*SM+b[9]*SD*SA+b[10]*SM*SA+b[11]*SD*ML+b[12]*SM*ML+b[13]*dow+b[14]*(dia%7)+b[15]*(mes%4);
+  }catch(e){return RAW.reduce((a,d)=>a+d.n.reduce((x,y)=>x+y,0),0)/RAW.length;}
+}
+
+// Chart defaults
+Chart.defaults.color='#9090a8';
+Chart.defaults.borderColor='rgba(255,255,255,0.06)';
+Chart.defaults.font.family='DM Mono, monospace';
+Chart.defaults.font.size=10;
+
+// ═══════════════════════════════════════════════
+// PAGE-LEVEL COMPUTED (depends on RAW + helpers)
+// ═══════════════════════════════════════════════
+let DATA,Y,EXP,LIN,pairCounts,pairScore,MAX_PAIR,SCORES,TOP9,TOP20,PRED_ULTIMO;
+
+function buildPageData(){
+  DATA=RAW.map(d=>{
+    const p=parseDate(d.dt);
+    const SD=dsum(p.dia),SM=dsum(p.mes),SA=dsum(p.ano),ML=Math.floor(d.c/1000)%10;
+    let DOW=0;try{DOW=new Date(`${p.ano}-${String(p.mes).padStart(2,'0')}-${String(p.dia).padStart(2,'0')}`).getDay();}catch(e){}
+    const soma=d.n.reduce((a,b)=>a+b,0);
+    const hits=d.n.filter(n=>PICKED_SET.has(n));
+    return {...d,dia:p.dia,mes:p.mes,ano:p.ano,SD,SM,SA,ML,DOW,soma,hits,hitCount:hits.length};
+  });
+  Y=DATA.map(d=>d.soma);
+  try{
+    const Xexp=DATA.map(d=>[d.SD,d.SM,d.SA,d.ML,d.SD**2,d.SM**2,d.SA**2,d.SD*d.SM,d.SD*d.SA,d.SM*d.SA,d.SD*d.ML,d.SM*d.ML,d.DOW,d.dia%7,d.mes%4]);
+    const Xlin=DATA.map(d=>[d.SD,d.SM,d.SA,d.ML]);
+    EXP=ols(Xexp,Y);LIN=ols(Xlin,Y);
+  }catch(e){EXP={beta:new Array(16).fill(0),yhat:Y,R2:0,rmse:0};LIN={R2:0};}
+  // Previsão sempre baseada no concurso mais recente da base
+  const ultimo=RAW[0];
+  const pUlt=parseDate(ultimo.dt);
+  PRED_ULTIMO=predict(pUlt.dia,pUlt.mes,pUlt.ano,ultimo.c);
+  pairCounts={};
+  RAW.forEach(d=>{
+    const ns=[...d.n].sort((a,b)=>a-b);
+    for(let a=0;a<ns.length-1;a++)for(let b=a+1;b<ns.length;b++){
+      const k=`${ns[a]},${ns[b]}`;pairCounts[k]=(pairCounts[k]||0)+1;
+    }
+  });
+  pairScore=(n)=>{let s=0;Object.entries(pairCounts).forEach(([k,v])=>{if(k.split(',').map(Number).includes(n))s+=v;});return s;};
+  MAX_PAIR=Math.max(...Array.from({length:60},(_,i)=>pairScore(i+1)));
+  SCORES=Array.from({length:60},(_,i)=>{
+    const n=i+1,mi=NUM_TO_MICRO[n];
+    const f=NUM_FREQ[n]/MAX_FREQ;
+    const q=(tierOf(mi)+1)/2;
+    const p=pairScore(n)/MAX_PAIR;
+    const m=Math.max(0,1-Math.abs(n-PRED_ULTIMO/6)/60*3);
+    return {n,score:0.4*f+0.3*q+0.2*m+0.1*p};
+  });
+  TOP9=[...SCORES].sort((a,b)=>b.score-a.score).slice(0,9).map(s=>s.n).sort((a,b)=>a-b);
+  TOP20=[...SCORES].sort((a,b)=>b.score-a.score).slice(0,20);
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('page-'+item.dataset.page).classList.add('active');
+  });
+});
+
+// Bootstrap: run once on load
+recomputeAll();
+buildPageData();
+// Painel de status — chamado aqui pois freqBand e NUM_FREQ já estão prontos
+updateStatusPanel();
+
+// ═══════════════════════════════════════════════
+// RENDER ALL PAGES — chamado após sync automático
+// Re-renderiza somente as seções que dependem de RAW/PRED_ULTIMO
+// ═══════════════════════════════════════════════
+function renderAllPages(){
+  // MATRIZ stats
+  try{
+    mkStats(document.getElementById('mat-stats'),[
+      {lbl:'Números na matriz',val:'60',sub:'5 linhas × 10 colunas'},
+      {lbl:'Micro quadrantes',val:'15',sub:'cada um com 4 números'},
+      {lbl:'Quadrante mais frequente',val:'M'+(SORTED_MI[0].i+1),sub:SORTED_MI[0].c+' aparições',color:'var(--green)'},
+      {lbl:'Quadrante menos frequente',val:'M'+(SORTED_MI[14].i+1),sub:SORTED_MI[14].c+' aparições',color:'var(--red)'},
+    ]);
+    // Recria células da matriz
+    const mm=document.getElementById('macroMatrix');
+    if(mm){mm.innerHTML='';for(let n=1;n<=60;n++){const freq=NUM_FREQ[n],t=freq/MAX_FREQ;let cls='';if(t>0.65)cls='hot';else if(t>0.45)cls='warm';else cls='cold';if(PICKED_SET.has(n))cls='picked';const cell=document.createElement('div');cell.className='m-cell '+cls;cell.textContent=n;cell.title=`${n} — ${freq} aparições`;mm.appendChild(cell);}}
+    // Micro quadrantes
+    const mg=document.getElementById('microGrid');
+    if(mg){mg.innerHTML='';MICRO_DEF.forEach((nums,mi)=>{const pct=Math.round(MICRO_COUNT[mi]/MAX_MICRO*100);const c=document.createElement('div');c.className='micro-card';c.innerHTML=`<div class="micro-label">M${mi+1} · ${MICRO_COUNT[mi]} ap.</div><div class="micro-nums">${nums.map(n=>`<div class="micro-num" style="background:${PICKED_SET.has(n)?'var(--accent)':'var(--bg2)'};color:${PICKED_SET.has(n)?'#fff':'var(--text2)'};">${n}</div>`).join('')}</div><div class="micro-bar-wrap"><div class="micro-bar" style="width:${pct}%"></div></div><div class="micro-count">${MICRO_COUNT[mi]}</div>`;mg.appendChild(c);});}
+    // Tier cards — usa função reutilizável
+    renderTierCards();
+    // Rank chart — recria
+    const rcEl=document.getElementById('rankChart');
+    if(rcEl){if(_charts['rankChart']){_charts['rankChart'].destroy();delete _charts['rankChart'];}const rc=new Chart(rcEl,{type:'bar',data:{labels:MICRO_DEF.map((_,i)=>`M${i+1}`),datasets:[{label:'Aparições',data:MICRO_COUNT,backgroundColor:MICRO_COUNT.map((c,i)=>TIER_HIGH.includes(i)?'rgba(0,212,160,0.4)':TIER_LOW.includes(i)?'rgba(255,95,109,0.4)':'rgba(255,179,71,0.3)'),borderColor:MICRO_COUNT.map((c,i)=>TIER_HIGH.includes(i)?'var(--green)':TIER_LOW.includes(i)?'var(--red)':'var(--amber)'),borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:Math.min(...MICRO_COUNT)-5}}}});_charts['rankChart']=rc;}
+  }catch(e){}
+
+  // VOLANTE — seção mais impactada por PRED_ULTIMO
+  try{
+    const ultimoConc2=RAW[0];
+    const diasSemana2=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+    const pUltConc2=parseDate(ultimoConc2.dt);
+    const dowUlt2=ultimoConc2.dt&&ultimoConc2.dt!=='—'?diasSemana2[new Date(`${pUltConc2.ano}-${String(pUltConc2.mes).padStart(2,'0')}-${String(pUltConc2.dia).padStart(2,'0')}`).getDay()]:'';
+    mkStats(document.getElementById('vol-stats'),[
+      {lbl:'Concurso mais recente',val:'#'+ultimoConc2.c,sub:(ultimoConc2.dt!=='—'?ultimoConc2.dt+' · ':'')+dowUlt2},
+      {lbl:'Soma prevista',val:PRED_ULTIMO.toFixed(1),sub:'± '+EXP.rmse.toFixed(1)+' RMSE',color:'var(--accent2)'},
+      {lbl:'Números selecionados',val:'9',sub:'maior score composto'},
+      {lbl:'Quadrantes cobertos',val:''+new Set(TOP9.map(n=>NUM_TO_MICRO[n])).size,sub:'de 15 possíveis'},
+    ]);
+    // Heatmap de score
+    const sh=document.getElementById('scoreHeat');
+    if(sh){sh.innerHTML='';const minS2=Math.min(...SCORES.map(s=>s.score)),maxS2=Math.max(...SCORES.map(s=>s.score));SCORES.sort((a,b)=>a.n-b.n).forEach(s=>{const t=(s.score-minS2)/(maxS2-minS2);const isSel=TOP9.includes(s.n);const cell=document.createElement('div');cell.style.cssText=`aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;font-family:var(--font-mono);cursor:default;transition:transform .15s;border:1px solid ${isSel?'var(--accent2)':'transparent'};`;if(isSel){cell.style.background='var(--accent)';cell.style.color='#fff';}else if(t>0.66){cell.style.background=`rgba(108,99,255,${(t*0.5).toFixed(2)})`;cell.style.color='var(--accent2)';}else if(t>0.33){cell.style.background=`rgba(108,99,255,${(t*0.25).toFixed(2)})`;cell.style.color='var(--text2)';}else{cell.style.background='var(--bg3)';cell.style.color='var(--text3)';}cell.textContent=s.n;cell.title=`${s.n} — score ${(s.score*100).toFixed(1)}`;sh.appendChild(cell);});}
+    // Bolinhas do volante
+    const vn=document.getElementById('volanteNums');
+    const volColors2=['#6c63ff','#5a90e0','#00d4a0','#ffb347','#ff5f6d','#9d97ff','#4da6ff','#00c4b4','#e0a040'];
+    if(vn){vn.innerHTML='';TOP9.forEach((n,i)=>{const d=document.createElement('div');d.className='v-num';d.style.background=volColors2[i%volColors2.length];d.style.color='#fff';d.textContent=n;vn.appendChild(d);});}
+    const vi=document.getElementById('volanteInfo');
+    if(vi)vi.innerHTML=`Score: freq hist 40% · fluxo quadrante 30% · modelo expandido 20% · co-ocorrência 10%<br>Quadrantes: ${[...new Set(TOP9.map(n=>`M${NUM_TO_MICRO[n]+1}`))].join(' · ')}`;
+    // Barras de score
+    const sb=document.getElementById('scoreBars');
+    if(sb){sb.innerHTML='';const maxScore2=TOP20[0].score;TOP20.forEach(s=>{const isSel=TOP9.includes(s.n);const pct=Math.round(s.score/maxScore2*100);const row=document.createElement('div');row.className='score-row';row.innerHTML=`<div class="score-lbl" style="${isSel?'color:var(--accent2);font-weight:700':''}">${isSel?'★':' '} ${s.n}</div><div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%;background:${isSel?'var(--accent)':'rgba(108,99,255,0.3)'}"></div></div><div class="score-num">${(s.score*100).toFixed(1)}</div>`;sb.appendChild(row);});}
+  }catch(e){}
+
+  // REGRESSÃO stats (R² pode mudar com mais dados)
+  try{
+    mkStats(document.getElementById('reg-stats'),[
+      {lbl:'R² linear (4 pred.)',val:(LIN.R2*100).toFixed(1)+'%',sub:'variância explicada'},
+      {lbl:'R² expandido (15 pred.)',val:(EXP.R2*100).toFixed(1)+'%',sub:'com termos não-lineares',color:'var(--accent2)'},
+      {lbl:'RMSE expandido',val:EXP.rmse.toFixed(1),sub:'erro médio na soma'},
+      {lbl:'Ganho de R²',val:'+'+((EXP.R2-LIN.R2)*100).toFixed(1)+'%',sub:'com termos quadráticos',color:'var(--green)'},
+    ]);
+  }catch(e){}
+
+  // VERIFICAÇÃO stats
+  try{
+    const results2=DATA.map(d=>({...d,hitCount:d.hits.length}));
+    const dist2=Array(7).fill(0);results2.forEach(r=>dist2[r.hitCount]++);
+    const com3mais2=results2.filter(r=>r.hitCount>=3);
+    mkStats(document.getElementById('ver-stats'),[
+      {lbl:'Jogos com 3+ acertos',val:com3mais2.length,sub:`de ${RAW.length} sorteios`,color:'var(--accent2)'},
+      {lbl:'Quadras (4)',val:dist2[4],sub:'jogos pagantes',color:'var(--amber)'},
+      {lbl:'Quinas (5)',val:dist2[5],sub:'jogos pagantes',color:'var(--blue)'},
+      {lbl:'Senas (6)',val:dist2[6],sub:'jackpot!',color:'var(--green)'},
+    ]);
+  }catch(e){}
+
+  // Combinações — re-renderiza pares e sugeridos
+  try{ renderCombinacoes(); }catch(e){}
+
+  // Simulador — atualiza valor padrão para concurso mais recente
+  try{
+    const u=RAW[0];const p2=parseDate(u.dt);
+    const dEl=document.getElementById('pDia');const mEl=document.getElementById('pMes');
+    const aEl=document.getElementById('pAno');const cEl=document.getElementById('pConc');
+    if(dEl&&p2.dia!==1){dEl.value=p2.dia;mEl.value=p2.mes;aEl.value=p2.ano;cEl.value=u.c;}
+    if(typeof runSim==='function')runSim();
+  }catch(e){}
+}
+
+// ═══════════════════════════════════════════════
+function mkStat(lbl,val,sub,color=''){
+  return `<div class="stat-card"><div class="stat-val" style="color:${color||'var(--text)'}">${val}</div><div class="stat-lbl">${lbl}</div>${sub?`<div class="stat-sub">${sub}</div>`:''}`;
+}
+function mkStats(el,arr){el.innerHTML=arr.map(a=>mkStat(a.lbl,a.val,a.sub,a.color)).join('');}
+
+// ═══════════════════════════════════════════════
+// PAGE: MATRIZ
+// ═══════════════════════════════════════════════
+mkStats(document.getElementById('mat-stats'),[
+  {lbl:'Números na matriz',val:'60',sub:'5 linhas × 10 colunas'},
+  {lbl:'Micro quadrantes',val:'15',sub:'cada um com 4 números'},
+  {lbl:'Quadrante mais frequente',val:'M'+(SORTED_MI[0].i+1),sub:SORTED_MI[0].c+' aparições',color:'var(--green)'},
+  {lbl:'Quadrante menos frequente',val:'M'+(SORTED_MI[14].i+1),sub:SORTED_MI[14].c+' aparições',color:'var(--red)'},
+]);
+
+const macroMatrix=document.getElementById('macroMatrix');
+for(let n=1;n<=60;n++){
+  const freq=NUM_FREQ[n],t=freq/MAX_FREQ;
+  let cls='';
+  if(t>0.65) cls='hot'; else if(t>0.45) cls='warm'; else cls='cold';
+  if(PICKED_SET.has(n)) cls='picked';
+  const cell=document.createElement('div');
+  cell.className='m-cell '+cls;
+  cell.textContent=n;
+  cell.title=`${n} — ${freq} aparições`;
+  macroMatrix.appendChild(cell);
+}
+
+const microGrid=document.getElementById('microGrid');
+MICRO_DEF.forEach((nums,mi)=>{
+  const pct=Math.round(MICRO_COUNT[mi]/MAX_MICRO*100);
+  const c=document.createElement('div');c.className='micro-card';
+  c.innerHTML=`<div class="micro-label">M${mi+1} · ${MICRO_COUNT[mi]} ap.</div>
+    <div class="micro-nums">${nums.map(n=>`<div class="micro-num" style="background:${PICKED_SET.has(n)?'var(--accent)':'var(--bg2)'};color:${PICKED_SET.has(n)?'#fff':'var(--text2)'};">${n}</div>`).join('')}</div>
+    <div class="micro-bar-wrap"><div class="micro-bar" style="width:${pct}%"></div></div>
+    <div class="micro-count">${MICRO_COUNT[mi]}</div>`;
+  microGrid.appendChild(c);
+});
+
+// ═══════════════════════════════════════════════
+// PAGE: HISTORICO
+// ═══════════════════════════════════════════════
+const avgH=(DATA.reduce((a,d)=>{const mis=[...new Set(d.n.map(n=>NUM_TO_MICRO[n]))];return a+mis.filter(mi=>TIER_HIGH.includes(mi)).length;},0)/100).toFixed(1);
+mkStats(document.getElementById('hist-stats'),[
+  {lbl:'Média quadrantes altos/sorteio',val:avgH,sub:'de 6 dezenas por sorteio'},
+  {lbl:'Quadrante líder',val:'M'+(SORTED_MI[0].i+1),sub:SORTED_MI[0].c+' aparições',color:'var(--green)'},
+  {lbl:'Frequência esperada',val:'40',sub:'600÷15 quadrantes'},
+  {lbl:'Desvio máximo',val:Math.max(SORTED_MI[0].c-40,40-SORTED_MI[14].c)+'',sub:'aparições do esperado',color:'var(--amber)'},
+]);
+
+function renderTierCards(){
+  const tierCards=document.getElementById('tier-cards');
+  if(!tierCards)return;
+  tierCards.innerHTML='';
+  const grupos=[
+    [TIER_HIGH,'Alto fluxo (top 5)','var(--green)','rgba(0,212,160,0.1)'],
+    [...SORTED_MI.slice(5,10).map(x=>x.i),'Médio fluxo (mid 5)','var(--amber)','rgba(255,179,71,0.08)'],
+    [TIER_LOW,'Baixo fluxo (bot 5)','var(--red)','rgba(255,95,109,0.08)'],
+  ];
+  grupos.forEach(([tiers,lbl,color,bg])=>{
+    if(!Array.isArray(tiers)||!tiers.length)return;
+    const avg=(tiers.reduce((a,i)=>a+MICRO_COUNT[i],0)/tiers.length).toFixed(1);
+    const d=document.createElement('div');
+    d.style.cssText=`background:${bg};border:1px solid ${color}33;border-radius:10px;padding:12px 14px`;
+    d.innerHTML=`<div style="font-size:11px;font-family:var(--font-mono);color:${color};margin-bottom:8px">${lbl} · média ${avg}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px">${tiers.map(i=>`<span style="background:${bg};border:1px solid ${color}55;border-radius:6px;padding:2px 8px;font-size:11px;font-family:var(--font-mono);color:${color}">M${i+1} (${MICRO_COUNT[i]})</span>`).join('')}</div>`;
+    tierCards.appendChild(d);
+  });
+}
+renderTierCards();
+
+// high count dist
+const hCounts=new Array(7).fill(0);
+DATA.forEach(d=>{const mis=[...new Set(d.n.map(n=>NUM_TO_MICRO[n]))];const h=mis.filter(mi=>TIER_HIGH.includes(mi)).length;hCounts[h]++;});
+new Chart(document.getElementById('histChart1'),{type:'bar',data:{labels:['0','1','2','3','4','5'],datasets:[{label:'Sorteios',data:hCounts.slice(0,6),backgroundColor:'rgba(108,99,255,0.4)',borderColor:'var(--accent)',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'quadrantes altos no sorteio',font:{size:9}}},y:{ticks:{stepSize:5}}}}});
+
+// pairs
+const topPairs=Object.entries(pairCounts).sort((a,b)=>b[1]-a[1]).slice(0,10);
+const pairList=document.getElementById('pairList');
+topPairs.forEach(([k,v])=>{
+  const [a,b]=k.split(',').map(Number);
+  const d=document.createElement('div');
+  d.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)';
+  d.innerHTML=`<span style="font-size:11px;font-family:var(--font-mono);color:var(--text2);flex:1">${a} + ${b}</span><span style="font-size:11px;font-family:var(--font-mono);color:var(--accent2)">${v}×</span>`;
+  pairList.appendChild(d);
+});
+
+// rank chart
+new Chart(document.getElementById('rankChart'),{type:'bar',data:{labels:MICRO_DEF.map((_,i)=>`M${i+1}`),datasets:[{label:'Aparições',data:MICRO_COUNT,backgroundColor:MICRO_COUNT.map((c,i)=>TIER_HIGH.includes(i)?'rgba(0,212,160,0.4)':TIER_LOW.includes(i)?'rgba(255,95,109,0.4)':'rgba(255,179,71,0.3)'),borderColor:MICRO_COUNT.map((c,i)=>TIER_HIGH.includes(i)?'var(--green)':TIER_LOW.includes(i)?'var(--red)':'var(--amber)'),borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:Math.min(...MICRO_COUNT)-5}}}});
+
+// ═══════════════════════════════════════════════
+// PAGE: COMBINAÇÕES
+// ═══════════════════════════════════════════════
+function renderCombinacoes(){
+  // ── TOP9 destaque ──
+  const t9el=document.getElementById('combo-top9');
+  const t9info=document.getElementById('combo-top9-info');
+  if(t9el){
+    t9el.innerHTML='';
+    const colors=['#6c63ff','#5a90e0','#00d4a0','#ffb347','#ff5f6d','#9d97ff','#4da6ff','#00c4b4','#e0a040'];
+    TOP9.forEach((n,i)=>{
+      const b=document.createElement('div');
+      b.style.cssText=`width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;font-family:var(--font-mono);background:${colors[i%colors.length]};color:#fff`;
+      b.textContent=n;b.title=`Score ${((SCORES.find(s=>s.n===n)||{score:0}).score*100).toFixed(1)}`;
+      t9el.appendChild(b);
+    });
+  }
+  if(t9info)t9info.textContent=`Quadrantes: ${[...new Set(TOP9.map(n=>`M${NUM_TO_MICRO[n]+1}`))].join(' · ')} · score: freq 40% + fluxo 30% + modelo 20% + co-oc 10%`;
+
+  // ── Top pares de NÚMEROS (não quadrantes) ──
+  const pairNumEl=document.getElementById('combo-pairs-nums');
+  if(pairNumEl){
+    pairNumEl.innerHTML='';
+    const topPairsNums=Object.entries(pairCounts).sort((a,b)=>b[1]-a[1]).slice(0,15);
+    const maxP=topPairsNums[0][1];
+    topPairsNums.forEach(([k,v])=>{
+      const [a,b]=k.split(',').map(Number);
+      const pct=Math.round(v/maxP*100);
+      const isInTop9=TOP9.includes(a)&&TOP9.includes(b);
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)';
+      row.innerHTML=`
+        <div style="display:flex;gap:4px;min-width:80px;align-items:center">
+          <div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:var(--font-mono);background:${TOP9.includes(a)?'var(--accent)':'var(--bg3)'};color:${TOP9.includes(a)?'#fff':'var(--text2)'};border:1px solid ${TOP9.includes(a)?'var(--accent2)':'var(--border)'}">${a}</div>
+          <span style="font-size:9px;color:var(--text3)">+</span>
+          <div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:var(--font-mono);background:${TOP9.includes(b)?'var(--accent)':'var(--bg3)'};color:${TOP9.includes(b)?'#fff':'var(--text2)'};border:1px solid ${TOP9.includes(b)?'var(--accent2)':'var(--border)'}">${b}</div>
+        </div>
+        <div style="flex:1;height:5px;background:var(--bg3);border-radius:3px">
+          <div style="width:${pct}%;height:5px;background:${isInTop9?'var(--green)':'var(--accent)'};border-radius:3px"></div>
+        </div>
+        <div style="font-size:11px;font-family:var(--font-mono);color:${isInTop9?'var(--green)':'var(--text)'};min-width:24px;text-align:right">${v}×</div>`;
+      pairNumEl.appendChild(row);
+    });
+  }
+
+  // ── Score top 20 ──
+  const scoreListEl=document.getElementById('combo-score-list');
+  if(scoreListEl){
+    scoreListEl.innerHTML='';
+    const maxSc=TOP20[0].score;
+    TOP20.forEach(s=>{
+      const isSel=TOP9.includes(s.n);
+      const pct=Math.round(s.score/maxSc*100);
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)';
+      row.innerHTML=`
+        <div style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;font-family:var(--font-mono);background:${isSel?'var(--accent)':'var(--bg3)'};color:${isSel?'#fff':'var(--text2)'};border:1px solid ${isSel?'var(--accent2)':'var(--border)'};">${s.n}</div>
+        <div style="flex:1;height:5px;background:var(--bg3);border-radius:3px">
+          <div style="width:${pct}%;height:5px;background:${isSel?'var(--accent)':'rgba(108,99,255,0.4)'};border-radius:3px"></div>
+        </div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:${isSel?'var(--accent2)':'var(--text3)'};min-width:32px;text-align:right">${(s.score*100).toFixed(1)}</div>
+        ${isSel?'<span style="font-size:9px;color:var(--accent2)">★</span>':''}`;
+      scoreListEl.appendChild(row);
+    });
+  }
+
+  // ── Trios de quadrantes ──
+  const comboCounts2={};
+  RAW.forEach(d=>{
+    const mis=[...new Set(d.n.map(n=>NUM_TO_MICRO[n]))].sort((a,b)=>a-b);
+    for(let a=0;a<mis.length-2;a++) for(let b=a+1;b<mis.length-1;b++) for(let c=b+1;c<mis.length;c++){
+      const k=`${mis[a]}-${mis[b]}-${mis[c]}`;comboCounts2[k]=(comboCounts2[k]||0)+1;
+    }
+  });
+  const topCombos2=Object.entries(comboCounts2).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const maxCombo2=topCombos2[0]?.[1]||1;
+  const comboListEl=document.getElementById('comboList');
+  if(comboListEl){
+    comboListEl.innerHTML='';
+    topCombos2.forEach(([k,v])=>{
+      const [a,b,c]=k.split('-').map(Number);
+      const pct=Math.round(v/maxCombo2*100);
+      // Números de cada quadrante
+      const numsA=MICRO_DEF[a],numsB=MICRO_DEF[b],numsC=MICRO_DEF[c];
+      const mkMicro=(mi,nums)=>`<div style="display:inline-flex;flex-direction:column;gap:2px;align-items:center">
+        <span style="background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);border-radius:6px;padding:2px 8px;font-size:11px;font-family:var(--font-mono);color:var(--accent2)">M${mi+1}</span>
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${nums.join(' ')}</span>
+      </div>`;
+      const d2=document.createElement('div');
+      d2.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap';
+      d2.innerHTML=`
+        <div style="display:flex;gap:8px;min-width:220px">${mkMicro(a,numsA)}${mkMicro(b,numsB)}${mkMicro(c,numsC)}</div>
+        <div style="flex:1;min-width:80px;height:6px;background:var(--bg3);border-radius:3px">
+          <div style="width:${pct}%;height:6px;background:var(--accent);border-radius:3px"></div>
+        </div>
+        <div style="font-size:12px;font-family:var(--font-mono);color:var(--text);min-width:24px">${v}×</div>`;
+      comboListEl.appendChild(d2);
+    });
+  }
+}
+
+renderCombinacoes();
+
+// ═══════════════════════════════════════════════
+// PAGE: REGRESSÃO
+// ═══════════════════════════════════════════════
+mkStats(document.getElementById('reg-stats'),[
+  {lbl:'R² linear (4 pred.)',val:(LIN.R2*100).toFixed(1)+'%',sub:'variância explicada'},
+  {lbl:'R² expandido (15 pred.)',val:(EXP.R2*100).toFixed(1)+'%',sub:'com termos não-lineares',color:'var(--accent2)'},
+  {lbl:'RMSE expandido',val:EXP.rmse.toFixed(1),sub:'erro médio na soma'},
+  {lbl:'Ganho de R²',val:'+'+((EXP.R2-LIN.R2)*100).toFixed(1)+'%',sub:'com termos quadráticos',color:'var(--green)'},
+]);
+
+const bs=EXP.beta;
+const sg=v=>(v>=0?'+':'')+v.toFixed(3);
+document.getElementById('formula-box').innerHTML=`Σ = ${bs[0].toFixed(2)} ${sg(bs[1])}·SD ${sg(bs[2])}·SM ${sg(bs[3])}·SA ${sg(bs[4])}·ML<br>${sg(bs[5])}·SD² ${sg(bs[6])}·SM² ${sg(bs[7])}·SA²<br>${sg(bs[8])}·SD·SM ${sg(bs[9])}·SD·SA ${sg(bs[10])}·SM·SA<br>${sg(bs[11])}·SD·ML ${sg(bs[12])}·SM·ML ${sg(bs[13])}·DiaSem ${sg(bs[14])}·Dia%7 ${sg(bs[15])}·Mês%4`;
+
+const fvDefs=[
+  {n:'β₀',v:bs[0],d:'intercepto',c:'var(--text2)'},
+  {n:'SD',v:bs[1],d:'soma dígitos dia',c:'var(--blue)'},
+  {n:'SM',v:bs[2],d:'soma dígitos mês',c:'var(--green)'},
+  {n:'SA',v:bs[3],d:'soma dígitos ano',c:'var(--amber)'},
+  {n:'ML',v:bs[4],d:'milhar concurso',c:'var(--accent2)'},
+  {n:'R²',v:EXP.R2,d:'variância explicada',c:'var(--red)',fmt:v=>v.toFixed(4)},
+];
+const fvEl=document.getElementById('formula-vars');
+fvDefs.forEach(f=>{
+  const d=document.createElement('div');d.className='fvar';
+  const fmt=f.fmt||(v=>(v>=0?'+':'')+v.toFixed(3));
+  d.innerHTML=`<div class="fvar-name">${f.n}</div><div class="fvar-val" style="color:${f.c}">${fmt(f.v)}</div><div class="fvar-desc">${f.d}</div>`;
+  fvEl.appendChild(d);
+});
+
+new Chart(document.getElementById('fitChart'),{type:'line',data:{labels:DATA.map(d=>`#${d.c}`),datasets:[{label:'Real',data:Y,borderColor:'#4da6ff',borderWidth:1.5,pointRadius:1.5,tension:.3,backgroundColor:'transparent'},{label:'Previsto',data:EXP.yhat.map(v=>+v.toFixed(1)),borderColor:'var(--red)',borderWidth:1.5,pointRadius:1.5,tension:.3,borderDash:[4,3],backgroundColor:'transparent'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8}},y:{title:{display:true,text:'Soma',font:{size:9}}}}}});
+
+const PRED_VARS=[
+  {key:'SD',label:'Dígitos Dia (SD)',color:'#4da6ff'},
+  {key:'SM',label:'Dígitos Mês (SM)',color:'#00d4a0'},
+  {key:'SA',label:'Dígitos Ano (SA)',color:'#ffb347'},
+  {key:'ML',label:'Milhar (ML)',color:'#9d97ff'},
+];
+const corrData=PRED_VARS.map(v=>({...v,r:pearson(DATA.map(d=>d[v.key]),Y)}));
+new Chart(document.getElementById('corrChartReg'),{type:'bar',data:{labels:corrData.map(v=>v.label),datasets:[{label:'Pearson r',data:corrData.map(v=>v.r),backgroundColor:corrData.map(v=>v.color+'55'),borderColor:corrData.map(v=>v.color),borderWidth:1,borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{min:-0.4,max:0.4,ticks:{callback:v=>v.toFixed(2)}},y:{grid:{display:false}}}}});
+
+const scTabs=document.getElementById('scatterTabs');
+let scChart=null;
+function renderScatter(pv){
+  if(scChart)scChart.destroy();
+  scChart=new Chart(document.getElementById('scatterChart'),{type:'scatter',data:{datasets:[{label:pv.label,data:DATA.map(d=>({x:d[pv.key],y:d.soma})),backgroundColor:pv.color+'88',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:pv.label,font:{size:9}}},y:{title:{display:true,text:'Soma dezenas',font:{size:9}}}}}});
+}
+PRED_VARS.forEach((pv,i)=>{
+  const btn=document.createElement('button');
+  btn.className='tab'+(i===0?' on':'');btn.textContent=pv.label;
+  btn.onclick=()=>{document.querySelectorAll('#scatterTabs .tab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');renderScatter(pv);};
+  scTabs.appendChild(btn);
+});
+renderScatter(PRED_VARS[0]);
+
+// ═══════════════════════════════════════════════
+// PAGE: SIMULADOR
+// ═══════════════════════════════════════════════
+function runSim(){
+  const u=RAW[0];const pU=parseDate(u.dt);
+  const dia=parseInt(document.getElementById('pDia').value)||(pU.dia||24);
+  const mes=parseInt(document.getElementById('pMes').value)||(pU.mes||5);
+  const ano=parseInt(document.getElementById('pAno').value)||(pU.ano||2026);
+  const conc=parseInt(document.getElementById('pConc').value)||u.c;
+  const p=predict(dia,mes,ano,conc);
+  document.getElementById('simVal').textContent=p.toFixed(1);
+  document.getElementById('simSub').textContent=`± ${EXP.rmse.toFixed(1)} RMSE  ·  SD=${dsum(dia)} SM=${dsum(mes)} SA=${dsum(ano)} ML=${Math.floor(conc/1000)%10}`;
+}
+['pDia','pMes','pAno','pConc'].forEach(id=>document.getElementById(id).addEventListener('input',runSim));
+// Inicializa inputs com o concurso mais recente
+(()=>{const u=RAW[0];const p=parseDate(u.dt);if(p.dia!==1||p.mes!==1){document.getElementById('pDia').value=p.dia;document.getElementById('pMes').value=p.mes;document.getElementById('pAno').value=p.ano;document.getElementById('pConc').value=u.c;}})();
+runSim();
+
+const milharGroups={};
+for(let d=0;d<=9;d++) milharGroups[d]=[];
+DATA.forEach(d=>milharGroups[d.ML].push(d));
+const milharLabels=[...Array(10).keys()].map(d=>`${d}`);
+const milharSomas=[...Array(10).keys()].map(d=>milharGroups[d].length?+(milharGroups[d].reduce((a,b)=>a+b.soma,0)/milharGroups[d].length).toFixed(1):0);
+new Chart(document.getElementById('milharChart'),{type:'bar',data:{labels:milharLabels.map(l=>`Milhar ${l}`),datasets:[{label:'Soma média',data:milharSomas,backgroundColor:'rgba(108,99,255,0.3)',borderColor:'var(--accent)',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{title:{display:true,text:'Soma média',font:{size:9}}}}}});
+
+// ═══════════════════════════════════════════════
+// PAGE: VOLANTE
+// ═══════════════════════════════════════════════
+const volColors=['#6c63ff','#5a90e0','#00d4a0','#ffb347','#ff5f6d','#9d97ff','#4da6ff','#00c4b4','#e0a040'];
+const ultimoConc=RAW[0];
+const diasSemana=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const pUltConc=parseDate(ultimoConc.dt);
+const dowUlt=ultimoConc.dt&&ultimoConc.dt!=='—'?diasSemana[new Date(`${pUltConc.ano}-${String(pUltConc.mes).padStart(2,'0')}-${String(pUltConc.dia).padStart(2,'0')}`).getDay()]:'';
+mkStats(document.getElementById('vol-stats'),[
+  {lbl:'Concurso mais recente',val:'#'+ultimoConc.c,sub:(ultimoConc.dt!=='—'?ultimoConc.dt+' · ':'')+dowUlt},
+  {lbl:'Soma prevista',val:PRED_ULTIMO.toFixed(1),sub:'± '+EXP.rmse.toFixed(1)+' RMSE',color:'var(--accent2)'},
+  {lbl:'Números selecionados',val:'9',sub:'maior score composto'},
+  {lbl:'Quadrantes cobertos',val:''+new Set(TOP9.map(n=>NUM_TO_MICRO[n])).size,sub:'de 15 possíveis'},
+]);
+
+const scoreHeat=document.getElementById('scoreHeat');
+const minS=Math.min(...SCORES.map(s=>s.score)),maxS=Math.max(...SCORES.map(s=>s.score));
+SCORES.sort((a,b)=>a.n-b.n).forEach(s=>{
+  const t=(s.score-minS)/(maxS-minS);
+  const isSel=TOP9.includes(s.n);
+  const cell=document.createElement('div');
+  cell.style.cssText=`aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;font-family:var(--font-mono);cursor:default;transition:transform .15s;border:1px solid ${isSel?'var(--accent2)':'transparent'};`;
+  if(isSel){cell.style.background='var(--accent)';cell.style.color='#fff';}
+  else if(t>0.66){cell.style.background=`rgba(108,99,255,${(t*0.5).toFixed(2)})`;cell.style.color='var(--accent2)';}
+  else if(t>0.33){cell.style.background=`rgba(108,99,255,${(t*0.25).toFixed(2)})`;cell.style.color='var(--text2)';}
+  else{cell.style.background='var(--bg3)';cell.style.color='var(--text3)';}
+  cell.textContent=s.n;cell.title=`${s.n} — score ${(s.score*100).toFixed(1)}`;
+  scoreHeat.appendChild(cell);
+});
+
+const volanteNums=document.getElementById('volanteNums');
+TOP9.forEach((n,i)=>{
+  const d=document.createElement('div');d.className='v-num';
+  d.style.background=volColors[i%volColors.length];d.style.color='#fff';d.textContent=n;
+  volanteNums.appendChild(d);
+});
+document.getElementById('volanteInfo').innerHTML=`Score: freq hist 40% · fluxo quadrante 30% · modelo expandido 20% · co-ocorrência 10%<br>Quadrantes: ${[...new Set(TOP9.map(n=>`M${NUM_TO_MICRO[n]+1}`))].join(' · ')}`;
+// Subtitle dinâmico da página volante
+(()=>{const vs=document.getElementById('volante-sub');if(vs){const u=RAW[0];vs.textContent=`concurso mais recente #${u.c}${u.dt&&u.dt!=='—'?' · '+u.dt:''} · score composto multidimensional`;}})();
+
+const scoreBars=document.getElementById('scoreBars');
+const maxScore=TOP20[0].score;
+TOP20.forEach(s=>{
+  const isSel=TOP9.includes(s.n);
+  const pct=Math.round(s.score/maxScore*100);
+  const row=document.createElement('div');row.className='score-row';
+  row.innerHTML=`<div class="score-lbl" style="${isSel?'color:var(--accent2);font-weight:700':''}">${isSel?'★':' '} ${s.n}</div>
+    <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%;background:${isSel?'var(--accent)':'rgba(108,99,255,0.3)'}"></div></div>
+    <div class="score-num">${(s.score*100).toFixed(1)}</div>`;
+  scoreBars.appendChild(row);
+});
+
+// ═══════════════════════════════════════════════
+// PAGE: VERIFICAÇÃO
+// ═══════════════════════════════════════════════
+const results=DATA.map(d=>({...d,hitCount:d.hits.length}));
+const dist=Array(7).fill(0);results.forEach(r=>dist[r.hitCount]++);
+const com3mais=results.filter(r=>r.hitCount>=3).sort((a,b)=>b.hitCount-a.hitCount||b.c-a.c);
+
+mkStats(document.getElementById('ver-stats'),[
+  {lbl:'Jogos com 3+ acertos',val:com3mais.length,sub:`de ${RAW.length} sorteios`,color:'var(--accent2)'},
+  {lbl:'Quadras (4)',val:dist[4],sub:'jogos pagantes',color:'var(--amber)'},
+  {lbl:'Quinas (5)',val:dist[5],sub:'jogos pagantes',color:'var(--blue)'},
+  {lbl:'Senas (6)',val:dist[6],sub:'jackpot!',color:'var(--green)'},
+]);
+
+new Chart(document.getElementById('distChart'),{type:'bar',data:{labels:['0','1','2','3','4','5','6'],datasets:[{label:'Sorteios',data:dist,backgroundColor:['rgba(255,255,255,0.05)','rgba(255,255,255,0.08)','rgba(255,255,255,0.1)','rgba(255,255,255,0.15)','rgba(255,179,71,0.3)','rgba(77,166,255,0.3)','rgba(0,212,160,0.3)'],borderColor:['transparent','transparent','transparent','rgba(255,255,255,0.2)','var(--amber)','var(--blue)','var(--green)'],borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'acertos',font:{size:9}},grid:{display:false}},y:{ticks:{stepSize:5}}}}});
+
+const tlList=document.getElementById('timelineList');
+[...results].sort((a,b)=>a.c-b.c).forEach(r=>{
+  const pct=Math.round(r.hitCount/6*100);
+  const colors=['var(--bg3)','rgba(255,255,255,0.1)','rgba(255,255,255,0.15)','rgba(255,255,255,0.2)','var(--amber)','var(--blue)','var(--green)'];
+  const row=document.createElement('div');row.className='tl-row';
+  row.innerHTML=`<div class="tl-lbl">#${r.c} ${r.dt}</div>
+    <div class="tl-bar-wrap"><div class="tl-bar" style="width:${Math.max(pct,r.hitCount>0?4:0)}%;background:${colors[r.hitCount]}"></div></div>
+    <div class="tl-val" style="${r.hitCount>=3?'color:var(--accent2);font-weight:700':''}">${r.hitCount}</div>`;
+  tlList.appendChild(row);
+});
+
+const hitList=document.getElementById('hitList');
+if(!com3mais.length){hitList.innerHTML='<div style="text-align:center;padding:20px;color:var(--text3);font-family:var(--font-mono)">Nenhum sorteio com 4+ acertos</div>';}
+else{
+  com3mais.forEach(r=>{
+    const bLabel={3:'Terno',4:'Quadra',5:'Quina',6:'Sena ★'}[r.hitCount]||'';
+    const bColor={3:'rgba(255,255,255,0.1)',4:'rgba(255,179,71,0.15)',5:'rgba(77,166,255,0.15)',6:'rgba(0,212,160,0.15)'}[r.hitCount];
+    const bText={3:'var(--text2)',4:'var(--amber)',5:'var(--blue)',6:'var(--green)'}[r.hitCount];
+    const item=document.createElement('div');item.className='draw-item';
+    item.style.borderLeftColor=bText;item.style.borderLeftWidth='3px';
+    item.innerHTML=`<div class="draw-c">#${r.c}<br><span style="font-size:9px">${r.dt}</span></div>
+      <div class="draw-balls">${r.n.map(n=>`<div class="d-ball ${PICKED_SET.has(n)?'hit':'miss'}">${n}</div>`).join('')}</div>
+      <div class="d-badge" style="background:${bColor};color:${bText}">${bLabel}</div>`;
+    hitList.appendChild(item);
+  });
+}
+
+// ZEBRA
+const zebraList=document.getElementById('zebraList');
+const zebraCorr=document.getElementById('zebraCorr');
+const zebraData=[];
+com3mais.forEach(g=>{
+  const sSet=new Set(g.n);
+  const missed=[...PICKED_SET].filter(n=>!sSet.has(n));
+  let gI=0,gZ=0;
+  missed.forEach(n=>{if(NUM_FREQ[n]>=MEDIAN)gI++;else gZ++;});
+  zebraData.push({c:g.c,dt:g.dt,hitCount:g.hitCount,inter:gI,zebra:gZ,missed:missed.length});
+  const block=document.createElement('div');
+  block.style.cssText='background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px';
+  block.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <span style="font-size:11px;font-family:var(--font-mono);color:var(--text2)">#${g.c} · ${g.dt}</span>
+    <span style="font-size:10px;font-family:var(--font-mono);padding:2px 8px;border-radius:20px;background:rgba(108,99,255,0.15);color:var(--accent2)">${g.hitCount} acertos</span>
+    <span style="margin-left:auto;font-size:10px;font-family:var(--font-mono);color:var(--amber)">${gI} inter.</span>
+    <span style="font-size:10px;font-family:var(--font-mono);color:var(--red)">${gZ} zebra${gZ!==1?'s':''}</span>
+  </div>
+  <div style="display:flex;gap:4px;flex-wrap:wrap">
+    ${g.n.map(n=>`<div class="d-ball ${PICKED_SET.has(n)?'hit':'miss'}">${n}</div>`).join('')}
+    <span style="color:var(--text3);font-size:11px;padding:0 8px;line-height:26px">→ faltou:</span>
+    ${missed.map(n=>`<div class="d-ball ${NUM_FREQ[n]>=MEDIAN?'inter':'zebra'}" title="${n} freq:${NUM_FREQ[n]} ${NUM_FREQ[n]>=MEDIAN?'inter':'zebra'}">${n}</div>`).join('')}
+  </div>`;
+  zebraList.appendChild(block);
+});
+
+const xs2=zebraData.map(d=>d.c);
+[
+  {lbl:'Concurso × zebras',r:pearson(xs2,zebraData.map(d=>d.zebra)),c:'var(--red)'},
+  {lbl:'Concurso × intermediários',r:pearson(xs2,zebraData.map(d=>d.inter)),c:'var(--amber)'},
+  {lbl:'Concurso × acertos',r:pearson(xs2,zebraData.map(d=>d.hitCount)),c:'var(--accent2)'},
+  {lbl:'Concurso × razão zebra/falta',r:pearson(xs2,zebraData.map(d=>d.zebra/(d.missed||1))),c:'var(--blue)'},
+].forEach(({lbl,r,c})=>{
+  const str=Math.abs(r)<0.2?'muito fraca':Math.abs(r)<0.4?'fraca':'moderada';
+  const pct=Math.round(Math.abs(r)*100);
+  const d=document.createElement('div');d.className='corr-card';
+  d.innerHTML=`<div class="corr-lbl">${lbl}</div>
+    <div class="corr-r" style="color:${c}">${r>=0?'+':''}${r}</div>
+    <div class="corr-str">${str} · ${r>=0?'positiva':'negativa'}</div>
+    <div class="corr-bar-wrap"><div class="corr-bar" style="width:${pct}%;background:${c}"></div></div>`;
+  zebraCorr.appendChild(d);
+});
+// ═══════════════════════════════════════════════
+// PAGE: FIBONACCI
+// ═══════════════════════════════════════════════
+const fibFull=[1,1,2,3,5,8,13,21,34,55,89];
+const fibSeq=[];let fa=1,fb=1;
+while(fa<=60){if(!fibSeq.includes(fa))fibSeq.push(fa);[fa,fb]=[fb,fa+fb];}
+const fibSeqFib=[];let faF=1,fbF=1;while(faF<=60){if(!fibSeqFib.includes(faF))fibSeqFib.push(faF);[faF,fbF]=[fbF,faF+fbF];}
+// Uses global FIB_SET and QUASI_SET already defined above
+
+const drawDataFib=RAW.map(d=>{
+  const fibNums=d.n.filter(n=>FIB_SET.has(n));
+  const quasiNums=d.n.filter(n=>QUASI_SET.has(n));
+  const soma=d.n.reduce((a,b)=>a+b,0);
+  return {...d,fibNums,fibCount:fibNums.length,quasiNums,quasiCount:quasiNums.length,soma};
+});
+
+const fibFreqAvg=+(fibSeq.reduce((a,n)=>a+NUM_FREQ[n],0)/fibSeq.length).toFixed(1);
+const quasiArr=[...QUASI_SET];
+const quasiFreqAvg=quasiArr.length?+(quasiArr.reduce((a,n)=>a+NUM_FREQ[n],0)/quasiArr.length).toFixed(1):0;
+const nonFibNums=Array.from({length:60},(_,i)=>i+1).filter(n=>!FIB_SET.has(n)&&!QUASI_SET.has(n));
+const nonFibFreqAvg=+(nonFibNums.reduce((a,n)=>a+NUM_FREQ[n],0)/nonFibNums.length).toFixed(1);
+const avgFib=+(drawDataFib.reduce((a,d)=>a+d.fibCount,0)/100).toFixed(2);
+const expected=+(6*fibSeq.length/60).toFixed(2);
+const fibInPicked=PICKED.filter(n=>FIB_SET.has(n));
+
+mkStats(document.getElementById('fib-stats'),[
+  {lbl:'Fibonacci no intervalo 1–60',val:fibSeq.length+'',sub:'{'+fibSeq.join(', ')+'}',color:'var(--green)'},
+  {lbl:'Média Fib/sorteio (real)',val:avgFib+'',sub:'esperado teórico: '+expected,color:'var(--green)'},
+  {lbl:'Freq média Fibonacci',val:fibFreqAvg+'',sub:'vs não-Fib: '+nonFibFreqAvg},
+  {lbl:'Fib na combinação sugerida',val:fibInPicked.length+'',sub:fibInPicked.length?fibInPicked.join(', '):'nenhum',color:'var(--accent2)'},
+]);
+
+// Sequência visual
+const fibSeqEl=document.getElementById('fibSeqEl');
+[1,1,2,3,5,8,13,21,34,55,89].forEach((f,i)=>{
+  if(i>0){const a=document.createElement('span');a.style.cssText='font-size:11px;color:var(--text3);align-self:center';a.textContent='→';fibSeqEl.appendChild(a);}
+  const d=document.createElement('div');
+  const inRange=f<=60;
+  d.style.cssText=`padding:5px 13px;border-radius:20px;font-size:13px;font-weight:500;font-family:var(--font-mono);background:${inRange?'rgba(0,212,160,0.15)':'rgba(255,255,255,0.04)'};color:${inRange?'var(--green)':'var(--text3)'};border:1px solid ${inRange?'rgba(0,212,160,0.4)':'var(--border)'}`;
+  d.textContent=f<=60?f:'89 >';
+  d.title=i>0?`F(${i+1})=${f} · razão: ${(f/([1,1,2,3,5,8,13,21,34,55,89][i-1])).toFixed(6)}`:'F(1)=1';
+  fibSeqEl.appendChild(d);
+});
+document.getElementById('phiEl').textContent='φ = '+((1+Math.sqrt(5))/2).toFixed(8)+'...';
+
+// Razões
+const ratiosEl=document.getElementById('fibRatios');
+for(let i=1;i<fibFull.length;i++){
+  const r=(fibFull[i]/fibFull[i-1]);
+  const d=document.createElement('div');
+  d.style.cssText='background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center';
+  d.innerHTML=`<div style="font-size:14px;font-weight:500;font-family:var(--font-mono);color:var(--accent2)">${r.toFixed(4)}</div><div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);margin-top:2px">F${i+1}/F${i} = ${fibFull[i]}/${fibFull[i-1]}</div>`;
+  ratiosEl.appendChild(d);
+}
+
+// Matriz de calor
+const fibMatrixEl=document.getElementById('fibMatrix');
+for(let n=1;n<=60;n++){
+  const isFib=FIB_SET.has(n),isQuasi=QUASI_SET.has(n),isPicked=PICKED_SET.has(n);
+  const cell=document.createElement('div');
+  cell.style.cssText='aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;font-family:var(--font-mono);cursor:default;transition:transform .15s;';
+  if(isFib&&isPicked){cell.style.background='#00d4a0';cell.style.color='#04342C';cell.style.border='2px solid #085041';cell.style.fontWeight='700';}
+  else if(isFib){cell.style.background='rgba(0,212,160,0.18)';cell.style.color='var(--green)';cell.style.border='1px solid rgba(0,212,160,0.4)';}
+  else if(isPicked){cell.style.background='rgba(108,99,255,0.2)';cell.style.color='var(--accent2)';cell.style.border='1px solid rgba(108,99,255,0.4)';}
+  else if(isQuasi){cell.style.background='rgba(255,179,71,0.12)';cell.style.color='var(--amber)';cell.style.border='1px solid rgba(255,179,71,0.3)';}
+  else{cell.style.background='var(--bg3)';cell.style.color='var(--text3)';cell.style.border='1px solid transparent';}
+  cell.textContent=n;
+  cell.title=`${n} — ${isFib?'Fibonacci':isQuasi?'Quasi-Fib':'outro'}${isPicked?' + selecionado':''} · freq: ${NUM_FREQ[n]}`;
+  fibMatrixEl.appendChild(cell);
+}
+
+// Dist por sorteio
+const fibDist=new Array(7).fill(0);
+drawDataFib.forEach(d=>fibDist[Math.min(d.fibCount,6)]++);
+new Chart(document.getElementById('fibDistChart'),{
+  type:'bar',
+  data:{labels:['0','1','2','3','4','5','6'],datasets:[{label:'Sorteios',data:fibDist,backgroundColor:fibDist.map((_,i)=>i===0?'rgba(255,255,255,0.05)':i===1?'rgba(0,212,160,0.15)':i===2?'rgba(0,212,160,0.3)':'rgba(0,212,160,0.5)'),borderColor:fibDist.map((_,i)=>i===0?'rgba(255,255,255,0.15)':'rgba(0,212,160,0.8)'),borderWidth:1,borderRadius:4}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.parsed.y} sorteios com ${ctx.label} Fibonacci`}}},scales:{x:{title:{display:true,text:'Fib no sorteio',font:{size:9}},grid:{display:false}},y:{ticks:{stepSize:5}}}}
+});
+
+// Freq média por categoria
+new Chart(document.getElementById('fibFreqChart'),{
+  type:'bar',
+  data:{labels:['Fibonacci (9)','Quasi-Fib','Demais'],datasets:[{label:'Freq média',data:[fibFreqAvg,quasiFreqAvg,nonFibFreqAvg],backgroundColor:['rgba(0,212,160,0.3)','rgba(255,179,71,0.3)','rgba(255,255,255,0.08)'],borderColor:['var(--green)','var(--amber)','rgba(255,255,255,0.2)'],borderWidth:1,borderRadius:6}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{title:{display:true,text:'aparições médias',font:{size:9}}}}}
+});
+
+// Correlações
+const fibXs=drawDataFib.map(d=>d.c);
+const fibCorrList=[
+  {lbl:'Nº concurso × Fibonacci/sorteio',r:pearson(fibXs,drawDataFib.map(d=>d.fibCount)),c:'var(--green)'},
+  {lbl:'Nº concurso × Quasi-Fib/sorteio',r:pearson(fibXs,drawDataFib.map(d=>d.quasiCount)),c:'var(--amber)'},
+  {lbl:'Fibonacci × soma das dezenas',r:pearson(drawDataFib.map(d=>d.fibCount),drawDataFib.map(d=>d.soma)),c:'var(--blue)'},
+  {lbl:'Fibonacci × Quasi no mesmo jogo',r:pearson(drawDataFib.map(d=>d.fibCount),drawDataFib.map(d=>d.quasiCount)),c:'var(--accent2)'},
+];
+const fibCorrCards=document.getElementById('fibCorrCards');
+fibCorrList.forEach(({lbl,r,c})=>{
+  const str=Math.abs(r)<0.15?'muito fraca':Math.abs(r)<0.3?'fraca':'moderada';
+  const pct=Math.round(Math.abs(r)*100);
+  const d=document.createElement('div');
+  d.style.cssText='margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)';
+  d.innerHTML=`<div style="font-size:11px;color:var(--text2);margin-bottom:3px">${lbl}</div>
+    <div style="font-size:18px;font-weight:500;font-family:var(--font-mono);color:${c}">${r>=0?'+':''}${r}</div>
+    <div style="font-size:10px;color:var(--text3);margin-bottom:5px">${str} · ${r>=0?'positiva':'negativa'}</div>
+    <div style="height:3px;background:var(--bg3);border-radius:2px"><div style="width:${pct}%;height:3px;background:${c};border-radius:2px"></div></div>`;
+  fibCorrCards.appendChild(d);
+});
+
+// Linha do tempo
+const fibSorted=[...drawDataFib].sort((a,b)=>a.c-b.c);
+new Chart(document.getElementById('fibTimeChart'),{
+  type:'line',
+  data:{labels:fibSorted.map(d=>`#${d.c}`),datasets:[
+    {label:'Fibonacci',data:fibSorted.map(d=>d.fibCount),borderColor:'var(--green)',borderWidth:1.5,pointRadius:1.5,tension:.3,backgroundColor:'rgba(0,212,160,0.06)',fill:true},
+    {label:'Quasi-Fib',data:fibSorted.map(d=>d.quasiCount),borderColor:'var(--amber)',borderWidth:1,pointRadius:1,tension:.3,borderDash:[3,2],backgroundColor:'transparent'}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,font:{size:9}},grid:{display:false}},y:{ticks:{stepSize:1},title:{display:true,text:'quantidade',font:{size:9}}}}}
+});
+
+// Soma por grupo Fib
+const somaGrps={0:[],1:[],2:[],3:[],4:[]};
+drawDataFib.forEach(d=>somaGrps[Math.min(d.fibCount,4)].push(d.soma));
+const somaAvgFib=Object.entries(somaGrps).map(([,v])=>v.length?+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null);
+const somaCountFib=Object.values(somaGrps).map(v=>v.length);
+new Chart(document.getElementById('fibSomaChart'),{
+  type:'bar',
+  data:{labels:['0 Fib','1 Fib','2 Fib','3 Fib','4+ Fib'],datasets:[
+    {label:'Soma média',data:somaAvgFib,backgroundColor:['rgba(255,255,255,0.07)','rgba(0,212,160,0.2)','rgba(0,212,160,0.35)','rgba(0,212,160,0.5)','rgba(0,212,160,0.65)'],borderColor:['rgba(255,255,255,0.2)','var(--green)','var(--green)','var(--green)','var(--green)'],borderWidth:1,borderRadius:6,yAxisID:'y'},
+    {type:'line',label:'Nº sorteios',data:somaCountFib,borderColor:'var(--accent2)',borderWidth:1.5,pointRadius:4,tension:.3,yAxisID:'y2',backgroundColor:'transparent'}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index'}},scales:{x:{grid:{display:false}},y:{title:{display:true,text:'soma média',font:{size:9}},min:140,grid:{color:'rgba(255,255,255,0.05)'}},y2:{position:'right',title:{display:true,text:'nº sorteios',font:{size:9}},grid:{display:false}}}}
+});
+
+// Top 15 sorteios
+const fibTopDraws=document.getElementById('fibTopDraws');
+[...drawDataFib].sort((a,b)=>b.fibCount-a.fibCount||b.quasiCount-a.quasiCount).slice(0,15).forEach(d=>{
+  const bgBadge=d.fibCount>=3?'rgba(0,212,160,0.2)':d.fibCount>=2?'rgba(0,212,160,0.1)':'rgba(255,255,255,0.05)';
+  const cBadge=d.fibCount>=3?'var(--green)':d.fibCount>=2?'rgba(0,212,160,0.7)':'var(--text3)';
+  const item=document.createElement('div');
+  item.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);margin-bottom:5px';
+  item.innerHTML=`
+    <div style="min-width:80px;font-size:11px;font-family:var(--font-mono);color:var(--text3)">#${d.c}<br><span style="font-size:9px">${d.dt}</span></div>
+    <div style="display:flex;gap:3px;flex:1;flex-wrap:wrap">
+      ${d.n.map(n=>`<div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;font-family:var(--font-mono);background:${FIB_SET.has(n)?'rgba(0,212,160,0.2)':QUASI_SET.has(n)?'rgba(255,179,71,0.15)':'var(--bg2)'};color:${FIB_SET.has(n)?'var(--green)':QUASI_SET.has(n)?'var(--amber)':'var(--text2)'};border:1px solid ${FIB_SET.has(n)?'rgba(0,212,160,0.4)':QUASI_SET.has(n)?'rgba(255,179,71,0.3)':'var(--border)'}">${n}</div>`).join('')}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px;min-width:80px;text-align:right">
+      <span style="font-size:10px;font-family:var(--font-mono);padding:2px 8px;border-radius:20px;background:${bgBadge};color:${cBadge}">${d.fibCount} Fibonacci</span>
+      <span style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">${d.quasiCount} quasi-fib</span>
+    </div>`;
+  fibTopDraws.appendChild(item);
+});
+// ═══════════════════════════════════════════════
+// PAGE: INTUIÇÃO — COMBINAÇÃO PERSONALIZADA
+// ═══════════════════════════════════════════════
+let intuCandChart=null;
+
+function runIntuicao(){
+  // Coleta todos os inputs (incluindo a6) — permite repetição intencional
+  const rawVals=[
+    document.getElementById('a1').value,
+    document.getElementById('a2').value,
+    document.getElementById('a3').value,
+    document.getElementById('a4').value,
+    document.getElementById('a5').value,
+    document.getElementById('a6').value,
+  ].map(v=>parseInt(v)).filter(v=>!isNaN(v)&&v>=1&&v<=60);
+
+  const errEl=document.getElementById('inputError');
+  if(rawVals.length===0){errEl.textContent='⚠ Informe ao menos 1 número entre 1 e 60.';return;}
+
+  // Conta repetições → peso de intuição
+  const WEIGHT={};
+  rawVals.forEach(v=>{WEIGHT[v]=(WEIGHT[v]||0)+1;});
+  const ANCS=Object.keys(WEIGHT).map(Number).sort((a,b)=>a-b);
+  const ANCS_SET=new Set(ANCS);
+  const totalWanted=parseInt(document.getElementById('totalNums').value)||6;
+  const needComplement=totalWanted-ANCS.length;
+
+  if(ANCS.length===0){errEl.textContent='⚠ Informe ao menos 1 número válido.';return;}
+  if(ANCS.length>totalWanted-1){errEl.textContent=`⚠ Você tem ${ANCS.length} âncoras distintas mas quer ${totalWanted} números. Aumente o total ou reduza âncoras.`;return;}
+  errEl.textContent='';
+
+  // ── CO-OCORRÊNCIA ponderada pelo peso de intuição ──
+  const pairC={};
+  RAW.forEach(d=>{
+    const ns=[...d.n].sort((a,b)=>a-b);
+    for(let i=0;i<ns.length-1;i++)for(let j=i+1;j<ns.length;j++){
+      const k=`${ns[i]},${ns[j]}`;pairC[k]=(pairC[k]||0)+1;
+    }
+  });
+  function coocA(n){
+    let s=0;
+    ANCS.forEach(a=>{
+      if(a===n)return;
+      const k=[a,n].sort((x,y)=>x-y).join(',');
+      s+=(pairC[k]||0)*(WEIGHT[a]||1); // peso pela repetição
+    });
+    return s;
+  }
+  const maxC=Math.max(1,...Array.from({length:60},(_,i)=>coocA(i+1)));
+  const avgSomaVal=RAW.reduce((a,d)=>a+d.n.reduce((x,y)=>x+y,0),0)/RAW.length;
+
+  // ── SCORE COMPOSTO ──
+  function sc(n){
+    if(ANCS_SET.has(n))return 1;
+    const f=NUM_FREQ[n]/Math.max(...NUM_FREQ.slice(1));
+    const q=(tierOf(NUM_TO_MICRO[n])+1)/2;
+    const c=coocA(n)/maxC;
+    const fib=FIB_SET.has(n)?1:QUASI_SET.has(n)?0.5:0;
+    const ancSum=ANCS.reduce((a,b)=>a+b,0);
+    const target=(avgSomaVal-ancSum)/needComplement;
+    const m=Math.max(0,1-Math.abs(n-target)/30);
+    return 0.35*f+0.25*q+0.25*c+0.10*fib+0.05*m;
+  }
+
+  const cands=Array.from({length:60},(_,i)=>i+1)
+    .filter(n=>!ANCS_SET.has(n))
+    .map(n=>({n,s:sc(n)}))
+    .sort((a,b)=>b.s-a.s);
+
+  // diversidade de quadrantes
+  const ancMicros=new Set(ANCS.map(n=>NUM_TO_MICRO[n]));
+  const comps=[];const usedMi=new Set([...ancMicros]);
+  for(const c of cands){
+    if(comps.length>=needComplement)break;
+    const mi=NUM_TO_MICRO[c.n];
+    if(!usedMi.has(mi)){comps.push(c);usedMi.add(mi);}
+    else if(comps.length<needComplement&&cands.indexOf(c)<10)comps.push(c);
+  }
+  while(comps.length<needComplement)comps.push(cands.find(c=>!comps.includes(c)));
+
+  const COMP_SET=new Set(comps.map(c=>c.n));
+  const FINAL=[...ANCS,...comps.map(c=>c.n)].sort((a,b)=>a-b);
+  const microsCov=[...new Set(FINAL.map(n=>NUM_TO_MICRO[n]))];
+  const finalSum=FINAL.reduce((a,b)=>a+b,0);
+  const togetherDraws=RAW.filter(d=>ANCS.every(a=>d.n.includes(a)));
+
+  // ── STATS ──
+  const sEl=document.getElementById('intu-stats');
+  const maxW=Math.max(...Object.values(WEIGHT));
+  sEl.innerHTML=`
+    <div class="stat-card"><div class="stat-val" style="color:var(--accent2)">${ANCS.length}</div><div class="stat-lbl">âncoras distintas</div><div class="stat-sub">${ANCS.join(' · ')}</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--green)">${comps.length}</div><div class="stat-lbl">complementos</div><div class="stat-sub">${comps.map(c=>c.n).join(' · ')}</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:${togetherDraws.length>0?'var(--green)':'var(--red)'}">${togetherDraws.length}×</div><div class="stat-lbl">âncoras juntas</div><div class="stat-sub">no histórico</div></div>
+    <div class="stat-card"><div class="stat-val">${finalSum}</div><div class="stat-lbl">soma total</div><div class="stat-sub">média: ${Math.round(avgSomaVal)}</div></div>
+  `;
+
+  // ── PAINEL DE PESOS ──
+  const pesosEl=document.getElementById('intu-pesos');pesosEl.innerHTML='';
+  const pesoColors=['#0C447C','#185FA5','#2478c8','#378ADD','#1a6bb5','#0e4d94'];
+  ANCS.forEach((a,i)=>{
+    const w=WEIGHT[a];
+    const bg=pesoColors[i%pesoColors.length];
+    const d=document.createElement('div');
+    d.style.cssText=`display:flex;align-items:center;gap:8px;background:rgba(24,95,165,0.1);border:1px solid rgba(24,95,165,0.3);border-radius:10px;padding:8px 14px`;
+    d.innerHTML=`<div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;font-family:var(--font-mono)">${a}</div>
+      <div>
+        <div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--text)">peso ×${w}</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">${w===1?'sentiu 1×':w===2?'sentiu 2× — peso duplo':'sentiu '+w+'× — peso máximo'}</div>
+        ${'<div style="display:flex;gap:3px;margin-top:3px">'+Array(w).fill('<span style="width:8px;height:8px;border-radius:50%;background:'+bg+';display:inline-block"></span>').join('')+'</div>'}
+      </div>`;
+    pesosEl.appendChild(d);
+  });
+
+  // ── BOLAS ──
+  const bEl=document.getElementById('intu-bolas');bEl.innerHTML='';
+  const colA=['#0C447C','#185FA5','#378ADD','#1a6bb5','#2478c8','#0e4d94'];
+  const colC=['#1D9E75','#0F6E56','#085041','#156b50','#1a8060'];
+  FINAL.forEach(n=>{
+    const isA=ANCS_SET.has(n);const idx=isA?ANCS.indexOf(n):comps.findIndex(c=>c.n===n);
+    const bg=isA?colA[idx%colA.length]:colC[idx%colC.length];
+    const isFib=FIB_SET.has(n),isQ=QUASI_SET.has(n);
+    const w=WEIGHT[n]||0;
+    const d=document.createElement('div');
+    d.style.cssText=`width:58px;height:58px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${bg};color:#fff;position:relative`;
+    d.innerHTML=`${isA?`<span style="position:absolute;top:-10px;font-size:8px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,0.2);color:#fff;white-space:nowrap">${w>1?'×'+w+' intuição':'intuição'}</span>`:''}
+      <span style="font-size:20px;font-weight:700">${n}</span>
+      <span style="font-size:8px;opacity:.8">${isFib?'φ':isQ?'~φ':''}</span>`;
+    bEl.appendChild(d);
+  });
+
+  document.getElementById('intu-sub').textContent=`âncoras: ${ANCS.map(a=>`${a}${WEIGHT[a]>1?' (×'+WEIGHT[a]+')':''}`).join(' · ')} · complementos: ${comps.map(c=>c.n).join(' · ')}`;
+
+  // ── REASONING ──
+  let reasoning='';
+  ANCS.forEach(a=>{
+    const mi=NUM_TO_MICRO[a];
+    const tl=TIER_HIGH.includes(mi)?'alto':TIER_LOW.includes(mi)?'baixo':'médio';
+    const w=WEIGHT[a];
+    reasoning+=`<strong>${a}</strong> — âncora${w>1?` <span style="color:var(--accent2)">×${w} (sentiu ${w}×)</span>`:''} · freq ${NUM_FREQ[a]}× · M${mi+1} (${tl} fluxo)${FIB_SET.has(a)?' · φ Fibonacci':QUASI_SET.has(a)?' · ~φ':''}<br>`;
+  });
+  comps.forEach(c=>{
+    const mi=NUM_TO_MICRO[c.n];
+    const tl=TIER_HIGH.includes(mi)?'alto':TIER_LOW.includes(mi)?'baixo':'médio';
+    reasoning+=`<strong>${c.n}</strong> — complemento · score ${(c.s*100).toFixed(1)} · freq ${NUM_FREQ[c.n]}× · M${mi+1} (${tl} fluxo) · co-oc. âncoras: ${coocA(c.n)}×${FIB_SET.has(c.n)?' · φ':QUASI_SET.has(c.n)?' · ~φ':''}<br>`;
+  });
+  reasoning+=`<br>Quadrantes: ${microsCov.map(m=>`M${m+1}`).join(' · ')} (${microsCov.length}/15) · Soma: ${finalSum} · média histórica: ${Math.round(avgSomaVal)}`;
+  document.getElementById('intu-reasoning').innerHTML=reasoning;
+
+  // ── HEATMAP ──
+  const hm=document.getElementById('intu-heatmap');hm.innerHTML='';
+  const maxSc=cands[0].s;
+  for(let n=1;n<=60;n++){
+    const isA=ANCS_SET.has(n),isC=COMP_SET.has(n);
+    const t=(cands.find(c=>c.n===n)?.s||0)/maxSc;
+    const cell=document.createElement('div');
+    cell.style.cssText='aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;font-family:var(--font-mono);cursor:default;';
+    const w=WEIGHT[n]||0;
+    if(isA&&w>1){cell.style.background='#0C447C';cell.style.color='#fff';cell.style.fontWeight='700';cell.style.border='2px solid #4da6ff';}
+    else if(isA){cell.style.background='#185FA5';cell.style.color='#fff';cell.style.fontWeight='700';}
+    else if(isC){cell.style.background='#1D9E75';cell.style.color='#fff';cell.style.fontWeight='700';}
+    else if(t>0.55){cell.style.background=`rgba(255,179,71,${(t*0.45).toFixed(2)})`;cell.style.color='var(--amber)';}
+    else{cell.style.background='var(--bg3)';cell.style.color='var(--text3)';}
+    cell.textContent=n;cell.title=`${n} · score ${(t*100).toFixed(0)} · freq ${NUM_FREQ[n]}${WEIGHT[n]>1?' · peso ×'+WEIGHT[n]:''}`;
+    hm.appendChild(cell);
+  }
+
+  // ── CAND CHART ──
+  if(intuCandChart)intuCandChart.destroy();
+  const top20=cands.slice(0,20);
+  intuCandChart=new Chart(document.getElementById('intu-candChart'),{
+    type:'bar',
+    data:{labels:top20.map(c=>c.n+''),datasets:[{label:'Score',data:top20.map(c=>+(c.s*100).toFixed(1)),
+      backgroundColor:top20.map(c=>COMP_SET.has(c.n)?'rgba(29,158,117,0.55)':'rgba(108,99,255,0.25)'),
+      borderColor:top20.map(c=>COMP_SET.has(c.n)?'#1D9E75':'rgba(108,99,255,0.5)'),
+      borderWidth:1,borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:9},color:'#9090a8'}},y:{ticks:{font:{size:9},color:'#9090a8'},grid:{color:'rgba(255,255,255,0.05)'}}}}
+  });
+
+  // ── TABLE ──
+  const tb=document.getElementById('intu-tbody');tb.innerHTML='';
+  FINAL.forEach(n=>{
+    const isA=ANCS_SET.has(n);
+    const mi=NUM_TO_MICRO[n];
+    const tl=TIER_HIGH.includes(mi)?'alto':TIER_LOW.includes(mi)?'baixo':'médio';
+    const tc=TIER_HIGH.includes(mi)?'var(--green)':TIER_LOW.includes(mi)?'var(--red)':'var(--amber)';
+    const fibL=FIB_SET.has(n)?'φ Fibonacci':QUASI_SET.has(n)?'~φ Quasi':'—';
+    const fibC=FIB_SET.has(n)?'var(--green)':QUASI_SET.has(n)?'var(--amber)':'var(--text3)';
+    const cooc=isA?'—':coocA(n)+'×';
+    const scoreDisp=isA?'fixo':(cands.find(c=>c.n===n)?.s*100||0).toFixed(1);
+    const w=WEIGHT[n]||'—';
+    const tr=document.createElement('tr');
+    tr.style.background=isA?'rgba(24,95,165,0.1)':COMP_SET.has(n)?'rgba(29,158,117,0.08)':'transparent';
+    tr.innerHTML=`<td style="padding:7px 8px;font-size:13px;font-weight:600;border-bottom:1px solid var(--border);color:var(--text)">${n}</td>
+      <td style="padding:7px 8px;font-size:10px;border-bottom:1px solid var(--border);color:${isA?'#4da6ff':COMP_SET.has(n)?'var(--green)':'var(--text3)'}">${isA?'âncora':'complemento'}</td>
+      <td style="padding:7px 8px;font-size:11px;border-bottom:1px solid var(--border);font-weight:600;color:${isA&&WEIGHT[n]>1?'var(--accent2)':'var(--text2)'}">×${w}</td>
+      <td style="padding:7px 8px;font-size:12px;border-bottom:1px solid var(--border);color:var(--text2)">${NUM_FREQ[n]}×</td>
+      <td style="padding:7px 8px;font-size:12px;border-bottom:1px solid var(--border)">M${mi+1} <span style="font-size:10px;color:${tc}">${tl}</span></td>
+      <td style="padding:7px 8px;font-size:10px;border-bottom:1px solid var(--border);color:${fibC}">${fibL}</td>
+      <td style="padding:7px 8px;font-size:12px;border-bottom:1px solid var(--border);color:var(--text2)">${cooc}</td>
+      <td style="padding:7px 8px;font-size:12px;border-bottom:1px solid var(--border);font-weight:500;color:var(--text)">${scoreDisp}</td>`;
+    tb.appendChild(tr);
+  });
+
+  // ── PAIRS ──
+  const pEl=document.getElementById('intu-pairs');pEl.innerHTML='';
+  const pairsToShow=[];
+  for(let i=0;i<ANCS.length-1;i++)for(let j=i+1;j<ANCS.length;j++)pairsToShow.push([ANCS[i],ANCS[j]]);
+  if(!pairsToShow.length){pEl.innerHTML=`<span style="font-size:12px;color:var(--text3);font-family:var(--font-mono)">Informe ao menos 2 âncoras.</span>`;}
+  pairsToShow.forEach(([a,b])=>{
+    const k=[a,b].sort((x,y)=>x-y).join(',');const v=pairC[k]||0;
+    const combinedW=(WEIGHT[a]||1)+(WEIGHT[b]||1);
+    const d=document.createElement('div');
+    d.style.cssText='background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;text-align:center;min-width:100px';
+    d.innerHTML=`<div style="font-size:11px;font-family:var(--font-mono);color:var(--text2);margin-bottom:4px">${a}${WEIGHT[a]>1?'×'+WEIGHT[a]:''} + ${b}${WEIGHT[b]>1?'×'+WEIGHT[b]:''}</div>
+      <div style="font-size:24px;font-weight:500;font-family:var(--font-mono);color:${v>=3?'var(--green)':v>=2?'var(--amber)':'var(--text)'}">${v}</div>
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">vezes juntos · peso ${combinedW}</div>`;
+    pEl.appendChild(d);
+  });
+
+  // ── TOGETHER ──
+  const tEl=document.getElementById('intu-together');tEl.innerHTML='';
+  if(ANCS.length<2){tEl.innerHTML=`<div style="font-size:12px;color:var(--text3);font-family:var(--font-mono);padding:12px">Informe ao menos 2 âncoras.</div>`;}
+  else if(!togetherDraws.length){
+    tEl.innerHTML=`<div style="text-align:center;padding:16px;font-size:12px;font-family:var(--font-mono);color:var(--text3)">As âncoras nunca apareceram todas juntas — combinação inédita no histórico disponível.</div>`;
+  }else{
+    togetherDraws.forEach(d=>{
+      const item=document.createElement('div');
+      item.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);margin-bottom:5px';
+      item.innerHTML=`<div style="min-width:80px;font-size:11px;font-family:var(--font-mono);color:var(--text3)">#${d.c}<br><span style="font-size:9px">${d.dt}</span></div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap">${d.n.map(n=>`<div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:${ANCS_SET.has(n)?'700':'400'};font-family:var(--font-mono);background:${ANCS_SET.has(n)?'rgba(24,95,165,0.4)':'var(--bg2)'};color:${ANCS_SET.has(n)?'#4da6ff':'var(--text2)'};border:1px solid ${ANCS_SET.has(n)?'rgba(24,95,165,0.6)':'var(--border)'}">${n}</div>`).join('')}</div>`;
+      tEl.appendChild(item);
+    });
+  }
+
+  document.getElementById('intuicaoResult').style.display='block';
+  document.getElementById('intuicaoResult').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  // Restaura dados salvos na sessionStorage (adicionados manualmente nesta sessão)
+  try{
+    const saved=sessionStorage.getItem('megalab_raw');
+    if(saved){
+      const parsed=JSON.parse(saved);
+      if(Array.isArray(parsed)&&parsed.length>=RAW.length){
+        RAW=parsed;
+        recomputeAll();
+        buildPageData();
+        renderAllPages();
+        renderCombinacoes();
+        updateStatusPanel();
+        const newest=RAW[0].c;
+        const oldest=RAW[RAW.length-1].c;
+        const infoEl=document.getElementById('syncInfo');
+        if(infoEl)infoEl.textContent=`concursos ${oldest}–${newest} · ${RAW.length} sorteios`;
+        const sub=document.getElementById('baseStatusSub');
+        if(sub)sub.textContent=`${RAW.length} sorteios · #${oldest}–#${newest}`;
+      }
+    }
+  }catch(e){}
+
+  // Campos de intuição padrão
+  const a1=document.getElementById('a1');
+  if(a1&&!a1.value){a1.value=27;}
+  const a2=document.getElementById('a2');
+  if(a2&&!a2.value){a2.value=12;}
+  const a3=document.getElementById('a3');
+  if(a3&&!a3.value){a3.value=32;}
+});
+
+
+let minhasApostas=[];
+
+function addAposta(){
+  const concurso=parseInt(document.getElementById('conf-concurso').value);
+  const numsRaw=document.getElementById('conf-nums').value;
+  const errEl=document.getElementById('conf-error');
+
+  if(!concurso||concurso<1){errEl.textContent='⚠ Informe o número do concurso.';return;}
+  const nums=numsRaw.split(/[\s,;]+/).map(v=>parseInt(v)).filter(v=>!isNaN(v)&&v>=1&&v<=60);
+  if(nums.length<6){errEl.textContent='⚠ Informe ao menos 6 dezenas.';return;}
+  if(new Set(nums).size!==nums.length){errEl.textContent='⚠ Dezenas repetidas na mesma aposta.';return;}
+
+  // Busca resultado na base
+  const draw=RAW.find(d=>d.c===concurso);
+  if(!draw){
+    errEl.textContent=`⚠ Concurso ${concurso} não está na base. Adicione-o pela sidebar antes de conferir.`;
+    return;
+  }
+  errEl.textContent='';
+
+  minhasApostas.push({concurso,nums:nums.sort((a,b)=>a-b),resultado:draw.n,dt:draw.dt});
+  document.getElementById('conf-nums').value='';
+  renderApostas();
+}
+
+function clearApostas(){
+  minhasApostas=[];
+  renderApostas();
+}
+
+function removeAposta(idx){
+  minhasApostas.splice(idx,1);
+  renderApostas();
+}
+
+function freqBand(n){
+  // Divide as 60 dezenas em tercis pela frequência histórica
+  const sorted=[...NUM_FREQ.slice(1)].sort((a,b)=>a-b);
+  const t1=sorted[19], t2=sorted[39]; // limiares: <20 baixa, 20-39 média, >=40 alta
+  const f=NUM_FREQ[n];
+  if(f>=t2) return {label:'alta',color:'var(--green)',bg:'rgba(0,212,160,0.15)',border:'rgba(0,212,160,0.35)'};
+  if(f>=t1) return {label:'média',color:'var(--amber)',bg:'rgba(255,179,71,0.15)',border:'rgba(255,179,71,0.35)'};
+  return {label:'baixa',color:'var(--red)',bg:'rgba(255,95,109,0.12)',border:'rgba(255,95,109,0.3)'};
+}
+
+function mkFreqAnalysis(nums, title){
+  const grupos={alta:[],media:[],baixa:[]};
+  nums.forEach(n=>{
+    const b=freqBand(n);
+    if(b.label==='alta') grupos.alta.push(n);
+    else if(b.label==='média') grupos.media.push(n);
+    else grupos.baixa.push(n);
+  });
+  const total=nums.length;
+  const pctA=Math.round(grupos.alta.length/total*100);
+  const pctM=Math.round(grupos.media.length/total*100);
+  const pctB=Math.round(grupos.baixa.length/total*100);
+
+  const mkBalls=(arr,color,bg,border)=>arr.map(n=>`
+    <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:var(--font-mono);background:${bg};color:${color};border:1px solid ${border}">${n}</div>
+      <span style="font-size:8px;font-family:var(--font-mono);color:${color}">${NUM_FREQ[n]}×</span>
+    </div>`).join('');
+
+  return `
+    <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px">
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.08em;margin-bottom:8px">${title} — ANÁLISE DE FREQUÊNCIA HISTÓRICA</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="flex:1;min-width:60px;background:rgba(0,212,160,0.08);border:1px solid rgba(0,212,160,0.2);border-radius:8px;padding:8px 10px;text-align:center">
+          <div style="font-size:20px;font-weight:500;font-family:var(--font-mono);color:var(--green)">${grupos.alta.length}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--green);margin-top:1px">alta freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${pctA}% do sorteio</div>
+        </div>
+        <div style="flex:1;min-width:60px;background:rgba(255,179,71,0.08);border:1px solid rgba(255,179,71,0.2);border-radius:8px;padding:8px 10px;text-align:center">
+          <div style="font-size:20px;font-weight:500;font-family:var(--font-mono);color:var(--amber)">${grupos.media.length}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--amber);margin-top:1px">média freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${pctM}% do sorteio</div>
+        </div>
+        <div style="flex:1;min-width:60px;background:rgba(255,95,109,0.08);border:1px solid rgba(255,95,109,0.2);border-radius:8px;padding:8px 10px;text-align:center">
+          <div style="font-size:20px;font-weight:500;font-family:var(--font-mono);color:var(--red)">${grupos.baixa.length}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--red);margin-top:1px">baixa freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${pctB}% do sorteio</div>
+        </div>
+      </div>
+      ${grupos.alta.length?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--green);min-width:44px">alta:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${mkBalls(grupos.alta,'var(--green)','rgba(0,212,160,0.15)','rgba(0,212,160,0.35)')}</div>
+      </div>`:''}
+      ${grupos.media.length?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--amber);min-width:44px">média:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${mkBalls(grupos.media,'var(--amber)','rgba(255,179,71,0.15)','rgba(255,179,71,0.35)')}</div>
+      </div>`:''}
+      ${grupos.baixa.length?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--red);min-width:44px">baixa:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${mkBalls(grupos.baixa,'var(--red)','rgba(255,95,109,0.12)','rgba(255,95,109,0.3)')}</div>
+      </div>`:''}
+    </div>`;
+}
+
+function renderApostas(){
+  const listEl=document.getElementById('conf-apostas-list');
+  const resumoEl=document.getElementById('conf-resumo');
+  listEl.innerHTML='';
+
+  if(!minhasApostas.length){resumoEl.style.display='none';return;}
+
+  let totalPremios=0,melhor=0;
+
+  minhasApostas.forEach((ap,idx)=>{
+    const res=ap.resultado;
+    const hits=ap.nums.filter(n=>res.includes(n));
+    const hCount=hits.length;
+    if(hCount>melhor)melhor=hCount;
+    if(hCount>=4)totalPremios++;
+
+    const badgeBg=hCount>=6?'rgba(0,212,160,0.2)':hCount>=5?'rgba(77,166,255,0.2)':hCount>=4?'rgba(255,179,71,0.2)':'rgba(255,255,255,0.05)';
+    const badgeC=hCount>=6?'var(--green)':hCount>=5?'var(--blue)':hCount>=4?'var(--amber)':'var(--text3)';
+    const badgeLabel=hCount===6?'🏆 SENA':hCount===5?'🥈 Quina':hCount===4?'🥉 Quadra':`${hCount} acerto${hCount!==1?'s':''}`;
+
+    const card=document.createElement('div');
+    card.style.cssText='background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px';
+
+    // Monta bolinhas com 3 estados:
+    // ACERTO = verde sólido + ✓
+    // ERROU  = vermelho apagado (dezena apostada que não saiu)
+    // EXTRA  = resultado oficial que não estava na aposta
+    const mkBall=(n,estado,freq)=>{
+      const styles={
+        acerto:`background:var(--green);color:#fff;border:2px solid rgba(0,212,160,0.8);`,
+        errou: `background:rgba(255,95,109,0.12);color:var(--red);border:1px solid rgba(255,95,109,0.3);`,
+        extra: `background:rgba(24,95,165,0.18);color:var(--blue);border:1px solid rgba(24,95,165,0.3);`,
+      };
+      const fb=freqBand(n);
+      const freqDot=`<div style="width:5px;height:5px;border-radius:50%;background:${fb.color};position:absolute;bottom:2px;right:2px"></div>`;
+      return `<div title="${n} · ${estado==='acerto'?'✓ ACERTO':estado==='errou'?'✗ não saiu':'resultado (não apostado)'} · freq ${freq}× · ${fb.label}"
+        style="position:relative;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:var(--font-mono);${styles[estado]}">${n}${freqDot}</div>`;
+    };
+
+    // Linha 1: SUA APOSTA — acerto=verde, errou=vermelho
+    const apostaHtml=ap.nums.map(n=>mkBall(n, hits.includes(n)?'acerto':'errou', NUM_FREQ[n])).join('');
+    // Linha 2: RESULTADO OFICIAL — acerto=verde, extra=azul
+    const resHtml=res.sort((a,b)=>a-b).map(n=>mkBall(n, hits.includes(n)?'acerto':'extra', NUM_FREQ[n])).join('');
+
+    // Legenda inline
+    const legenda=`
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--green)">● acerto</span>
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--red)">● apostado · não saiu</span>
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--blue)">● saiu · não apostado</span>
+        <span style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">● ponto = faixa de freq.</span>
+      </div>`;
+
+    card.innerHTML=`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:500;font-family:var(--font-mono);color:var(--text)">Aposta ${idx+1}</span>
+        <span style="font-size:11px;padding:3px 10px;border-radius:20px;background:rgba(108,99,255,0.15);color:var(--accent2);font-family:var(--font-mono)">#${ap.concurso}</span>
+        <span style="font-size:11px;color:var(--text3);font-family:var(--font-mono)">${ap.dt||'—'}</span>
+        <span style="margin-left:auto;font-size:13px;font-weight:700;padding:4px 14px;border-radius:20px;background:${badgeBg};color:${badgeC};font-family:var(--font-mono)">${badgeLabel}</span>
+        <button onclick="removeAposta(${idx})" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0 4px" title="Remover">✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;margin-bottom:10px">
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);text-align:right;padding-right:8px">Sua aposta</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${apostaHtml}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;margin-bottom:10px">
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);text-align:right;padding-right:8px">Resultado</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${resHtml}</div>
+      </div>
+
+      ${hCount>0
+        ?`<div style="background:rgba(0,212,160,0.08);border:1px solid rgba(0,212,160,0.2);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:11px;font-family:var(--font-mono);color:var(--green);font-weight:500">✓ ${hCount} acerto${hCount!==1?'s':''}: ${hits.join('  ')}</span>
+            ${hits.map(n=>`<span style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${n}·${NUM_FREQ[n]}×·${freqBand(n).label}</span>`).join('')}
+          </div>`
+        :`<div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);padding:6px 0">Nenhum acerto nesta aposta</div>`}
+
+      ${legenda}
+      ${mkFreqAnalysis(res.sort((a,b)=>a-b),'RESULTADO OFICIAL')}
+      ${mkFreqAnalysis(ap.nums,'SUA APOSTA')}
+    `;
+    listEl.appendChild(card);
+  });
+
+  // ── Resumo consolidado ──
+  resumoEl.style.display='block';
+
+  // Calcula estatísticas completas
+  let totalAcertos=0, distAcertos=Array(7).fill(0);
+  let acFreqAlta=0, acFreqMedia=0, acFreqBaixa=0;
+  let totalDezenas=0;
+  const acertosPorAposta=[];
+
+  minhasApostas.forEach(ap=>{
+    const res=ap.resultado;
+    const hits=ap.nums.filter(n=>res.includes(n));
+    const hCount=hits.length;
+    totalAcertos+=hCount;
+    distAcertos[hCount]++;
+    acertosPorAposta.push(hCount);
+    totalDezenas+=ap.nums.length;
+    // Faixa de frequência dos acertos
+    hits.forEach(n=>{
+      const b=freqBand(n);
+      if(b.label==='alta') acFreqAlta++;
+      else if(b.label==='média') acFreqMedia++;
+      else acFreqBaixa++;
+    });
+  });
+
+  const txAcerto=totalDezenas>0?((totalAcertos/totalDezenas)*100).toFixed(1):0;
+  const mediaAcertos=(totalAcertos/minhasApostas.length).toFixed(2);
+
+  document.getElementById('conf-resumo-grid').innerHTML=`
+    <div style="text-align:center;background:var(--bg2);border-radius:8px;padding:10px">
+      <div style="font-size:28px;font-weight:500;font-family:var(--font-mono);color:var(--text)">${minhasApostas.length}</div>
+      <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-top:2px">apostas</div>
+    </div>
+    <div style="text-align:center;background:var(--bg2);border-radius:8px;padding:10px">
+      <div style="font-size:28px;font-weight:500;font-family:var(--font-mono);color:${totalAcertos>0?'var(--green)':'var(--text)'}">${totalAcertos}</div>
+      <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-top:2px">acertos totais</div>
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${mediaAcertos}/jogo · ${txAcerto}% das dezenas</div>
+    </div>
+    <div style="text-align:center;background:var(--bg2);border-radius:8px;padding:10px">
+      <div style="font-size:28px;font-weight:500;font-family:var(--font-mono);color:${melhor>=4?'var(--green)':'var(--text)'}">${melhor}</div>
+      <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-top:2px">melhor jogo</div>
+      <div style="font-size:9px;font-family:var(--font-mono);color:${melhor>=4?'var(--green)':'var(--text3)'}">${melhor>=6?'🏆 SENA':melhor>=5?'🥈 Quina':melhor>=4?'🥉 Quadra':melhor>0?melhor+' acertos':'sem premiação'}</div>
+    </div>
+    <div style="text-align:center;background:var(--bg2);border-radius:8px;padding:10px">
+      <div style="font-size:28px;font-weight:500;font-family:var(--font-mono);color:${totalPremios>0?'var(--amber)':'var(--text)'}">${totalPremios}</div>
+      <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-top:2px">jogos premiados</div>
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">(4+ acertos)</div>
+    </div>
+
+    <div style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.08em;margin-bottom:10px">DISTRIBUIÇÃO DE ACERTOS POR JOGO</div>
+      <div style="display:flex;align-items:flex-end;gap:6px;height:60px;margin-bottom:6px">
+        ${[0,1,2,3,4,5,6].map(k=>{
+          const v=distAcertos[k];
+          const pct=minhasApostas.length>0?Math.round(v/minhasApostas.length*100):0;
+          const h=minhasApostas.length>0?Math.max(4,Math.round(v/minhasApostas.length*56)):4;
+          const cor=k>=6?'var(--green)':k>=5?'var(--blue)':k>=4?'var(--amber)':k>=3?'rgba(255,255,255,0.25)':'rgba(255,255,255,0.1)';
+          return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
+            <div style="font-size:9px;font-family:var(--font-mono);color:${v>0?'var(--text2)':'var(--text3)'}">${v>0?v:''}</div>
+            <div style="width:100%;height:${h}px;background:${cor};border-radius:3px 3px 0 0"></div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${k}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="text-align:center;font-size:9px;font-family:var(--font-mono);color:var(--text3)">número de acertos por jogo</div>
+    </div>
+
+    ${totalAcertos>0?`
+    <div style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.08em;margin-bottom:10px">ACERTOS POR FAIXA DE FREQUÊNCIA HISTÓRICA</div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1;background:rgba(0,212,160,0.08);border:1px solid rgba(0,212,160,0.2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:22px;font-weight:500;font-family:var(--font-mono);color:var(--green)">${acFreqAlta}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--green)">alta freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${totalAcertos>0?Math.round(acFreqAlta/totalAcertos*100):0}% dos acertos</div>
+        </div>
+        <div style="flex:1;background:rgba(255,179,71,0.08);border:1px solid rgba(255,179,71,0.2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:22px;font-weight:500;font-family:var(--font-mono);color:var(--amber)">${acFreqMedia}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--amber)">média freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${totalAcertos>0?Math.round(acFreqMedia/totalAcertos*100):0}% dos acertos</div>
+        </div>
+        <div style="flex:1;background:rgba(255,95,109,0.08);border:1px solid rgba(255,95,109,0.2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:22px;font-weight:500;font-family:var(--font-mono);color:var(--red)">${acFreqBaixa}</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--red)">baixa freq.</div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3)">${totalAcertos>0?Math.round(acFreqBaixa/totalAcertos*100):0}% dos acertos</div>
+        </div>
+      </div>
+      <div style="margin-top:8px;font-size:9px;font-family:var(--font-mono);color:var(--text3);text-align:center">
+        dos ${totalAcertos} acertos: ${acFreqAlta} vieram de dezenas com alta freq. histórica · ${acFreqMedia} com média · ${acFreqBaixa} com baixa
+      </div>
+    </div>`:''}
+
+    ${acertosPorAposta.some(v=>v>0)?`
+    <div style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);letter-spacing:.08em;margin-bottom:8px">ACERTOS POR APOSTA</div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        ${minhasApostas.map((ap,i)=>{
+          const h=ap.nums.filter(n=>ap.resultado.includes(n)).length;
+          const pct=Math.round(h/6*100);
+          const cor=h>=6?'var(--green)':h>=5?'var(--blue)':h>=4?'var(--amber)':h>=3?'rgba(255,255,255,0.4)':'rgba(255,255,255,0.15)';
+          const label=h===6?'SENA':h===5?'Quina':h===4?'Quadra':h+' ac.';
+          return `<div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:10px;font-family:var(--font-mono);color:var(--text3);min-width:54px">Aposta ${i+1}</span>
+            <span style="font-size:9px;font-family:var(--font-mono);color:var(--text3);min-width:38px">#${ap.concurso}</span>
+            <div style="flex:1;height:10px;background:var(--bg3);border-radius:3px">
+              <div style="width:${pct}%;height:10px;background:${cor};border-radius:3px;transition:width .4s"></div>
+            </div>
+            <span style="font-size:10px;font-family:var(--font-mono);color:${cor};min-width:36px;text-align:right;font-weight:${h>=4?'500':'400'}">${label}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`:''}
+  `;
+}
+
+// Pré-carregar apostas do comprovante
+document.addEventListener('DOMContentLoaded',()=>{
+  // Apostas dos comprovantes de 13/05/2026
+  minhasApostas=[
+    {concurso:3008,nums:[10,22,23,37,48,59],resultado:[11,12,14,20,42,44],dt:'14/05/2026'},
+    {concurso:3008,nums:[8,10,12,22,23,48],resultado:[11,12,14,20,42,44],dt:'14/05/2026'},
+    {concurso:3010,nums:[10,22,23,37,43,48],resultado:[3,30,33,35,45,47],dt:'24/05/2026'},
+    {concurso:3010,nums:[1,10,22,33,48,50],resultado:[3,30,33,35,45,47],dt:'24/05/2026'},
+  ];
+  if(document.getElementById('conf-apostas-list'))renderApostas();
+});
+</script>
+</body>
+</html>
