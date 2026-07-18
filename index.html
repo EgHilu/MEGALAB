@@ -219,6 +219,15 @@ nav { padding: 12px 0; flex: 1; }
         <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14 Q2 2 14 2"/><path d="M2 14 Q2 8 8 8"/><path d="M8 8 Q8 2 14 2"/></svg>
         Fibonacci & φ
       </div>
+      <div class="nav-section">Estudos</div>
+      <div class="nav-item" data-page="prob20">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="8" width="3" height="6" rx="1"/><rect x="6.5" y="4" width="3" height="10" rx="1"/><rect x="11" y="10" width="3" height="4" rx="1"/><line x1="1" y1="2" x2="15" y2="2"/></svg>
+        Probabilidade · Últimos 20
+      </div>
+      <div class="nav-item" data-page="astral">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/><line x1="8" y1="2" x2="8" y2="5.5"/><line x1="8" y1="10.5" x2="8" y2="14"/><line x1="2" y1="8" x2="5.5" y2="8"/><line x1="10.5" y1="8" x2="14" y2="8"/></svg>
+        Mapa Astral
+      </div>
       <div class="nav-section">Minha Aposta</div>
       <div class="nav-item" data-page="intuicao">
         <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="8,2 10,6 14,6 11,9 12,13 8,11 4,13 5,9 2,6 6,6"/></svg>
@@ -577,6 +586,96 @@ nav { padding: 12px 0; flex: 1; }
     </div>
 
     <!-- PAGE: INTUIÇÃO -->
+    <!-- PAGE: PROBABILIDADE ÚLTIMOS 20 -->
+    <div class="page" id="page-prob20">
+      <div class="page-header">
+        <div class="page-title">Probabilidade · Últimos 20</div>
+        <div class="page-sub" id="p20-sub">estudo combinatório quentes × médios × frios na janela dos 20 sorteios mais recentes</div>
+      </div>
+      <div class="stats-grid" id="p20-stats"></div>
+
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Tercis da janela — 20 quentes · 20 médios · 20 frios</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px">classificação pela frequência de cada dezena dentro dos últimos 20 sorteios · probabilidade empírica p̂ = aparições ÷ 20</div>
+        <div id="p20-tercis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>
+      </div>
+
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Composição de cada sorteio — quantos quentes / médios / frios</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px">⚠ classificação feita com a própria janela (viés descritivo) — o teste sem viés está no painel preditivo abaixo</div>
+        <div id="p20-timeline" style="max-height:320px;overflow-y:auto"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Teste preditivo — quentes acertados no sorteio seguinte</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">para cada sorteio, os "quentes" são os 20 mais frequentes nos 20 sorteios ANTERIORES (fora da amostra)</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="p20ChartPred" role="img" aria-label="Observado vs esperado de quentes por sorteio"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Análise combinatória — P(k quentes em 6 dezenas)</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">distribuição hipergeométrica · C(20,k)·C(40,6−k) ÷ C(60,6)</div>
+          <div id="p20-comb-table"></div>
+        </div>
+      </div>
+
+      <div class="section-gap"></div>
+      <div class="full-width card">
+        <div class="card-title">Sua hipótese: "3 entre os mais sorteados + 3 entre os menos/média"</div>
+        <div id="p20-hipotese" style="font-size:12px;font-family:var(--font-mono);color:var(--text2);line-height:1.9"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: MAPA ASTRAL -->
+    <div class="page" id="page-astral">
+      <div class="page-header">
+        <div class="page-title">Mapa Astral dos Sorteios</div>
+        <div class="page-sub">signo solar · fase da lua · regente do dia · vibração numerológica — estudo recreativo/experimental</div>
+      </div>
+      <div style="border:1px solid rgba(255,179,71,0.3);background:rgba(255,179,71,0.05);border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:10px;font-family:var(--font-mono);color:var(--amber);line-height:1.6">
+        ☾ Estudo por curiosidade e diversão: não há evidência científica de influência astrológica em sorteios — cada concurso é um evento aleatório independente. Os painéis abaixo comparam sempre o observado com o esperado pelo puro acaso.
+      </div>
+      <div class="stats-grid" id="astral-stats"></div>
+
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Mapa do último sorteio</div>
+        <div id="astral-ultimo"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Soma das dezenas × fase da lua</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">soma média dos sorteios em cada fase lunar · linha = média geral</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="astralChartLua" role="img" aria-label="Soma média por fase da lua"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Sintonia elemento do dia × dezenas</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">dezenas sorteadas no mesmo elemento (fogo/terra/ar/água) do signo solar da data · observado vs acaso</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="astralChartElem" role="img" aria-label="Sintonia de elemento observada vs esperada"></canvas></div>
+        </div>
+      </div>
+
+      <div class="section-gap"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Regente do dia da semana</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">soma média dos sorteios por planeta regente (ter=Marte · qui=Júpiter · sáb=Saturno)</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="astralChartReg" role="img" aria-label="Soma média por regente do dia"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Vibração numerológica da data</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">dezenas que reduzem ao mesmo dígito da data (d+m+a → 1..9) · observado vs esperado</div>
+          <div id="astral-numerologia"></div>
+        </div>
+      </div>
+
+      <div class="section-gap"></div>
+      <div class="full-width card">
+        <div class="card-title">Correlações astrológicas medidas</div>
+        <div id="astral-corr" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div>
+      </div>
+    </div>
+
     <div class="page" id="page-intuicao">
       <div class="page-header">
         <div class="page-title">Combinação Personalizada</div>
@@ -1257,6 +1356,10 @@ function renderAllPages(){
     if(dEl&&p2.dia!==1){dEl.value=p2.dia;mEl.value=p2.mes;aEl.value=p2.ano;cEl.value=u.c;}
     if(typeof runSim==='function')runSim();
   }catch(e){}
+
+  // Novas páginas de estudo — re-render após sync/import
+  try{if(typeof renderProb20==='function')renderProb20();}catch(e){}
+  try{if(typeof renderAstral==='function')renderAstral();}catch(e){}
 }
 
 // ═══════════════════════════════════════════════
@@ -2083,6 +2186,14 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
   }catch(e){}
 
+  // ── SINCRONIZAÇÃO AUTOMÁTICA AO ABRIR ──
+  // Busca os sorteios mais recentes assim que o app carrega,
+  // sem precisar clicar no botão. O botão continua disponível
+  // para forçar nova busca manualmente.
+  const autoStatus=document.getElementById('syncStatus');
+  if(autoStatus)autoStatus.textContent='atualização automática ao abrir o app';
+  setTimeout(()=>{try{syncViaClaude();}catch(e){console.error('[auto-sync]',e);}},700);
+
   // Campos de intuição padrão
   const a1=document.getElementById('a1');
   if(a1&&!a1.value){a1.value=27;}
@@ -2392,6 +2503,345 @@ function renderApostas(){
     </div>`:''}
   `;
 }
+
+// ═══════════════════════════════════════════════
+// PAGE: PROBABILIDADE · ÚLTIMOS 20
+// ═══════════════════════════════════════════════
+function comb(n,k){
+  if(k<0||k>n)return 0;
+  k=Math.min(k,n-k);
+  let r=1;
+  for(let i=0;i<k;i++)r=r*(n-i)/(i+1);
+  return Math.round(r);
+}
+
+function renderProb20(){
+  const statsEl=document.getElementById('p20-stats');
+  if(!statsEl)return;
+
+  const W=RAW.slice(0,20);            // 20 mais recentes (RAW está em ordem decrescente)
+  const N=W.length;
+  if(N<5)return;
+
+  // ── Frequência dentro da janela ──
+  const f20=new Array(61).fill(0);
+  W.forEach(d=>d.n.forEach(n=>f20[n]++));
+  const ranked=[...Array(60)].map((_,i)=>({n:i+1,f:f20[i+1]})).sort((a,b)=>b.f-a.f||a.n-b.n);
+  const QUENTES=new Set(ranked.slice(0,20).map(x=>x.n));
+  const FRIOS=new Set(ranked.slice(40).map(x=>x.n));
+  const bandOf=n=>QUENTES.has(n)?'Q':FRIOS.has(n)?'F':'M';
+  const BAND_STYLE={
+    Q:{label:'quente',color:'var(--green)',bg:'rgba(0,212,160,0.15)',border:'rgba(0,212,160,0.35)'},
+    M:{label:'médio',color:'var(--amber)',bg:'rgba(255,179,71,0.15)',border:'rgba(255,179,71,0.35)'},
+    F:{label:'frio',color:'var(--red)',bg:'rgba(255,95,109,0.12)',border:'rgba(255,95,109,0.3)'}
+  };
+
+  // ── Composição descritiva de cada sorteio da janela ──
+  const comps=W.map(d=>{
+    const c={Q:0,M:0,F:0};
+    d.n.forEach(n=>c[bandOf(n)]++);
+    return {d,c};
+  });
+  const hip3Q=comps.filter(x=>x.c.Q===3).length; // exatamente 3 quentes (descritivo)
+
+  // ── Teste preditivo (fora da amostra) ──
+  // Para cada um dos 20 sorteios mais recentes, classifica os "quentes"
+  // usando apenas os 20 sorteios ANTERIORES a ele.
+  const predRows=[];
+  for(let i=0;i<Math.min(20,RAW.length);i++){
+    const prev=RAW.slice(i+1,i+21);
+    if(prev.length<20)break;
+    const fp=new Array(61).fill(0);
+    prev.forEach(d=>d.n.forEach(n=>fp[n]++));
+    const rk=[...Array(60)].map((_,j)=>({n:j+1,f:fp[j+1]})).sort((a,b)=>b.f-a.f||a.n-b.n);
+    const hotSet=new Set(rk.slice(0,20).map(x=>x.n));
+    const hits=RAW[i].n.filter(n=>hotSet.has(n)).length;
+    predRows.push({c:RAW[i].c,hits});
+  }
+  const predDist=new Array(7).fill(0);
+  predRows.forEach(r=>predDist[r.hits]++);
+  const predMean=predRows.length?predRows.reduce((s,r)=>s+r.hits,0)/predRows.length:0;
+
+  // ── Combinatória hipergeométrica ──
+  const TOT=comb(60,6); // 50.063.860
+  const pk=[];
+  for(let k=0;k<=6;k++)pk.push(comb(20,k)*comb(40,6-k)/TOT);
+  const esperado3Q=pk[3];
+
+  // ── Stats ──
+  mkStats(statsEl,[
+    {lbl:'Janela analisada',val:N,sub:`concursos #${W[N-1].c}–#${W[0].c}`},
+    {lbl:'Dezena mais quente',val:ranked[0].n,sub:`${ranked[0].f}× em 20 · p̂ = ${(ranked[0].f/N*100).toFixed(0)}%`,color:'var(--green)'},
+    {lbl:'Média preditiva de quentes',val:predMean.toFixed(2),sub:'esperado pelo acaso: 2,00',color:Math.abs(predMean-2)<0.4?'var(--amber)':'var(--accent2)'},
+    {lbl:'P(exatamente 3 quentes)',val:(esperado3Q*100).toFixed(1)+'%',sub:'sua hipótese · teoria',color:'var(--accent2)'},
+  ]);
+
+  // ── Cards dos tercis ──
+  const terEl=document.getElementById('p20-tercis');
+  if(terEl){
+    const groups=[
+      {key:'Q',nums:ranked.slice(0,20)},
+      {key:'M',nums:ranked.slice(20,40)},
+      {key:'F',nums:ranked.slice(40)}
+    ];
+    terEl.innerHTML=groups.map(g=>{
+      const st=BAND_STYLE[g.key];
+      return `<div style="border:1px solid ${st.border};background:${st.bg};border-radius:10px;padding:12px">
+        <div style="font-size:11px;font-family:var(--font-mono);color:${st.color};font-weight:700;margin-bottom:8px;text-transform:uppercase">${st.label}s (20)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${g.nums.map(x=>`<div title="${x.n}: ${x.f}× em 20 · p̂=${(x.f/N*100).toFixed(0)}%" style="width:30px;height:30px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg2);border:1px solid ${st.border};font-family:var(--font-mono)"><span style="font-size:10px;font-weight:700;color:${st.color}">${x.n}</span><span style="font-size:7px;color:var(--text3)">${x.f}×</span></div>`).join('')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Timeline de composição ──
+  const tlEl=document.getElementById('p20-timeline');
+  if(tlEl){
+    tlEl.innerHTML=comps.map(({d,c})=>{
+      const match3=c.Q===3;
+      return `<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;border:1px solid ${match3?'rgba(108,99,255,0.4)':'var(--border)'};background:${match3?'rgba(108,99,255,0.06)':'var(--bg3)'};margin-bottom:5px">
+        <div style="min-width:78px;font-size:11px;font-family:var(--font-mono);color:var(--text3)">#${d.c}<br><span style="font-size:9px">${d.dt}</span></div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap">${d.n.map(n=>{const st=BAND_STYLE[bandOf(n)];return `<div title="${n} · ${st.label}" style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:var(--font-mono);background:${st.bg};color:${st.color};border:1px solid ${st.border}">${n}</div>`;}).join('')}</div>
+        <div style="margin-left:auto;font-size:10px;font-family:var(--font-mono);white-space:nowrap"><span style="color:var(--green)">${c.Q}Q</span> · <span style="color:var(--amber)">${c.M}M</span> · <span style="color:var(--red)">${c.F}F</span>${match3?' <span style="color:var(--accent2)">★</span>':''}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Gráfico preditivo: distribuição de quentes acertados vs teoria ──
+  const pcEl=getOrDestroyChart('p20ChartPred');
+  if(pcEl&&predRows.length){
+    regChart('p20ChartPred',new Chart(pcEl,{type:'bar',
+      data:{labels:['0','1','2','3','4','5','6'],datasets:[
+        {label:`Observado (${predRows.length} sorteios)`,data:predDist,backgroundColor:'rgba(108,99,255,0.45)',borderColor:'var(--accent)',borderWidth:1,borderRadius:3},
+        {label:'Esperado pelo acaso',data:pk.map(p=>+(p*predRows.length).toFixed(2)),backgroundColor:'rgba(255,179,71,0.35)',borderColor:'var(--amber)',borderWidth:1,borderRadius:3}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{x:{title:{display:true,text:'nº de quentes no sorteio',font:{size:9}}},y:{beginAtZero:true}}}
+    }));
+  }
+
+  // ── Tabela combinatória ──
+  const ctEl=document.getElementById('p20-comb-table');
+  if(ctEl){
+    ctEl.innerHTML=`<table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:10px">
+      <tr style="color:var(--text3);text-align:left"><th style="padding:4px 6px">k quentes</th><th style="padding:4px 6px">combinações</th><th style="padding:4px 6px">probabilidade</th><th style="padding:4px 6px">obs.</th></tr>
+      ${pk.map((p,k)=>{
+        const nComb=comb(20,k)*comb(40,6-k);
+        const hl=k===3;
+        return `<tr style="border-top:1px solid var(--border);${hl?'background:rgba(108,99,255,0.08)':''}">
+          <td style="padding:5px 6px;color:${hl?'var(--accent2)':'var(--text)'};font-weight:${hl?'700':'400'}">${k}Q + ${6-k} outros${hl?' ★':''}</td>
+          <td style="padding:5px 6px;color:var(--text2)">${nComb.toLocaleString('pt-BR')}</td>
+          <td style="padding:5px 6px;color:${hl?'var(--accent2)':'var(--text2)'}">${(p*100).toFixed(2)}%</td>
+          <td style="padding:5px 6px;color:var(--text2)">${predDist[k]||0}</td>
+        </tr>`;
+      }).join('')}
+    </table>`;
+  }
+
+  // ── Painel da hipótese ──
+  const hipEl=document.getElementById('p20-hipotese');
+  if(hipEl){
+    const obs3=predDist[3]||0;
+    const esp3=+(esperado3Q*predRows.length).toFixed(1);
+    hipEl.innerHTML=`
+      <div>▸ <b style="color:var(--text)">Descritivo</b> (tercis da própria janela): <b style="color:var(--accent2)">${hip3Q} de ${N}</b> sorteios têm exatamente 3 dezenas do tercil quente + 3 dos tercis médio/frio.</div>
+      <div>▸ <b style="color:var(--text)">Preditivo</b> (quentes definidos ANTES de cada sorteio): <b style="color:var(--accent2)">${obs3} de ${predRows.length}</b> sorteios seguiram o padrão 3Q+3 outros — o acaso puro já prevê <b style="color:var(--amber)">${esp3}</b> (${(esperado3Q*100).toFixed(1)}% cada).</div>
+      <div>▸ <b style="color:var(--text)">Leitura honesta:</b> a composição mais provável por puro acaso é <b>2 quentes</b> (${(pk[2]*100).toFixed(1)}%), com 3 quentes logo atrás (${(pk[3]*100).toFixed(1)}%). Ver 3+3 com frequência é o comportamento esperado de um sorteio aleatório — os tercis têm 20 dezenas cada, então padrões "mistos" dominam naturalmente. Cada novo concurso continua com as mesmas chances para todas as 50.063.860 combinações.</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// PAGE: MAPA ASTRAL (estudo recreativo)
+// ═══════════════════════════════════════════════
+const AST_SIGNOS=['Capricórnio','Aquário','Peixes','Áries','Touro','Gêmeos','Câncer','Leão','Virgem','Libra','Escorpião','Sagitário'];
+const AST_LIMITES=[20,19,21,21,21,21,23,23,23,23,22,22]; // dia de início do signo em cada mês (jan..dez)
+const AST_ELEM={'Áries':'Fogo','Leão':'Fogo','Sagitário':'Fogo','Touro':'Terra','Virgem':'Terra','Capricórnio':'Terra','Gêmeos':'Ar','Libra':'Ar','Aquário':'Ar','Câncer':'Água','Escorpião':'Água','Peixes':'Água'};
+const AST_ELEM_STYLE={'Fogo':{color:'var(--red)',icon:'🜂'},'Terra':{color:'var(--green)',icon:'🜃'},'Ar':{color:'var(--amber)',icon:'🜁'},'Água':{color:'var(--accent2)',icon:'🜄'}};
+const AST_REGENTES=['Sol','Lua','Marte','Mercúrio','Júpiter','Vênus','Saturno']; // getDay() 0=domingo
+const AST_SIGNO_ORDEM=['Áries','Touro','Gêmeos','Câncer','Leão','Virgem','Libra','Escorpião','Sagitário','Capricórnio','Aquário','Peixes'];
+
+function astParseDate(dt){
+  const p=(dt||'').split('/');
+  if(p.length!==3)return null;
+  const d=new Date(+p[2],+p[1]-1,+p[0],20,0,0); // sorteio ~20h
+  return isNaN(d)?null:d;
+}
+function astSignoSolar(date){
+  const m=date.getMonth(), d=date.getDate();
+  return d>=AST_LIMITES[m]?AST_SIGNOS[(m+1)%12]:AST_SIGNOS[m];
+}
+function astFaseLua(date){
+  // fração do ciclo sinódico a partir da lua nova de referência (06/01/2000 18:14 UTC)
+  const ref=Date.UTC(2000,0,6,18,14);
+  const syn=29.530588853;
+  let ph=((date.getTime()-ref)/86400000/syn)%1;
+  if(ph<0)ph+=1;
+  return ph; // 0=nova · 0.25=quarto crescente · 0.5=cheia · 0.75=quarto minguante
+}
+function astNomeFase(ph){
+  if(ph<0.125||ph>=0.875)return 'Nova';
+  if(ph<0.375)return 'Crescente';
+  if(ph<0.625)return 'Cheia';
+  return 'Minguante';
+}
+const AST_FASE_ICON={'Nova':'🌑','Crescente':'🌓','Cheia':'🌕','Minguante':'🌗'};
+function astSignoDaDezena(n){return AST_SIGNO_ORDEM[(n-1)%12];}
+function astReduz(n){let v=n;while(v>9)v=String(v).split('').reduce((a,b)=>a+ +b,0);return v;}
+
+function renderAstral(){
+  const statsEl=document.getElementById('astral-stats');
+  if(statsEl===null)return;
+
+  // Mapa de cada sorteio
+  const mapas=RAW.map(d=>{
+    const date=astParseDate(d.dt);
+    if(!date)return null;
+    const signo=astSignoSolar(date);
+    const elem=AST_ELEM[signo];
+    const ph=astFaseLua(date);
+    const fase=astNomeFase(ph);
+    const regente=AST_REGENTES[date.getDay()];
+    const soma=d.n.reduce((a,b)=>a+b,0);
+    const vibra=astReduz(date.getDate()+ (date.getMonth()+1) + date.getFullYear());
+    const mesmoSigno=d.n.filter(n=>astSignoDaDezena(n)===signo).length;
+    const mesmoElem=d.n.filter(n=>AST_ELEM[astSignoDaDezena(n)]===elem).length;
+    const mesmaVibra=d.n.filter(n=>astReduz(n)===vibra).length;
+    return {d,date,signo,elem,ph,fase,regente,soma,vibra,mesmoSigno,mesmoElem,mesmaVibra};
+  }).filter(Boolean);
+
+  if(!mapas.length)return;
+  const M=mapas.length;
+  const somaMedia=mapas.reduce((s,m)=>s+m.soma,0)/M;
+
+  // Sintonia média observada vs esperada pelo acaso
+  const mediaSigno=mapas.reduce((s,m)=>s+m.mesmoSigno,0)/M;   // esperado: 6·(5/60)=0,50
+  const mediaElem=mapas.reduce((s,m)=>s+m.mesmoElem,0)/M;     // esperado: 6·(15/60)=1,50
+  // vibração: esperado depende de quantas dezenas 1..60 reduzem a cada dígito
+  const vibraCount={};for(let n=1;n<=60;n++){const v=astReduz(n);vibraCount[v]=(vibraCount[v]||0)+1;}
+  const espVibra=mapas.reduce((s,m)=>s+6*(vibraCount[m.vibra]||0)/60,0)/M;
+  const mediaVibra=mapas.reduce((s,m)=>s+m.mesmaVibra,0)/M;
+
+  // Correlação fase da lua (distância da cheia) × soma
+  const distCheia=mapas.map(m=>Math.abs(m.ph-0.5));
+  const rLuaSoma=pearson(distCheia,mapas.map(m=>m.soma));
+
+  mkStats(statsEl,[
+    {lbl:'Sorteios mapeados',val:M,sub:`#${mapas[M-1].d.c}–#${mapas[0].d.c}`},
+    {lbl:'Sintonia de signo',val:mediaSigno.toFixed(2),sub:'esperado pelo acaso: 0,50',color:Math.abs(mediaSigno-0.5)<0.15?'var(--amber)':'var(--accent2)'},
+    {lbl:'Sintonia de elemento',val:mediaElem.toFixed(2),sub:'esperado pelo acaso: 1,50',color:Math.abs(mediaElem-1.5)<0.3?'var(--amber)':'var(--accent2)'},
+    {lbl:'r · lua × soma',val:rLuaSoma.toFixed(3),sub:Math.abs(rLuaSoma)<0.2?'sem correlação relevante':'correlação fraca',color:Math.abs(rLuaSoma)<0.2?'var(--amber)':'var(--accent2)'},
+  ]);
+
+  // ── Mapa do último sorteio ──
+  const uEl=document.getElementById('astral-ultimo');
+  if(uEl){
+    const u=mapas[0];
+    const es=AST_ELEM_STYLE[u.elem];
+    uEl.innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;font-family:var(--font-mono)">
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">CONCURSO</div><div style="font-size:16px;font-weight:700;color:var(--text)">#${u.d.c}</div><div style="font-size:9px;color:var(--text3)">${u.d.dt}</div></div>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">SIGNO SOLAR</div><div style="font-size:14px;font-weight:700;color:${es.color}">${u.signo}</div><div style="font-size:9px;color:${es.color}">${es.icon} ${u.elem}</div></div>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">FASE DA LUA</div><div style="font-size:14px;font-weight:700;color:var(--accent2)">${AST_FASE_ICON[u.fase]} ${u.fase}</div><div style="font-size:9px;color:var(--text3)">${(u.ph*29.53).toFixed(1)} dias do ciclo</div></div>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">REGENTE DO DIA</div><div style="font-size:14px;font-weight:700;color:var(--amber)">${u.regente}</div></div>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">VIBRAÇÃO DA DATA</div><div style="font-size:16px;font-weight:700;color:var(--accent2)">${u.vibra}</div><div style="font-size:9px;color:var(--text3)">d+m+a reduzido</div></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${u.d.n.map(n=>{
+        const sg=astSignoDaDezena(n), el2=AST_ELEM[sg], st=AST_ELEM_STYLE[el2];
+        const sinSigno=sg===u.signo, sinElem=el2===u.elem, sinVibra=astReduz(n)===u.vibra;
+        return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+          <div style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;font-family:var(--font-mono);background:${sinSigno?'rgba(108,99,255,0.25)':'var(--bg3)'};color:${st.color};border:2px solid ${sinSigno?'var(--accent)':st.color}">${n}</div>
+          <div style="font-size:8px;font-family:var(--font-mono);color:${st.color}">${sg}</div>
+          <div style="font-size:8px;font-family:var(--font-mono);color:var(--text3)">${st.icon} ${el2}${sinElem?' ✦':''}${sinVibra?' ◆':''}</div>
+        </div>`;
+      }).join('')}</div>
+      <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);text-align:center;margin-top:10px">signos atribuídos às dezenas pelo ciclo zodiacal (dezena−1) mod 12 · ✦ = mesmo elemento do dia · ◆ = mesma vibração da data</div>`;
+  }
+
+  // ── Gráfico: soma média por fase da lua ──
+  const luaEl=getOrDestroyChart('astralChartLua');
+  if(luaEl){
+    const fases=['Nova','Crescente','Cheia','Minguante'];
+    const dados=fases.map(f=>{
+      const g=mapas.filter(m=>m.fase===f);
+      return {f,n:g.length,media:g.length?g.reduce((s,m)=>s+m.soma,0)/g.length:0};
+    });
+    regChart('astralChartLua',new Chart(luaEl,{type:'bar',
+      data:{labels:dados.map(x=>`${AST_FASE_ICON[x.f]} ${x.f} (${x.n})`),datasets:[
+        {type:'bar',label:'Soma média',data:dados.map(x=>+x.media.toFixed(1)),backgroundColor:'rgba(108,99,255,0.4)',borderColor:'var(--accent)',borderWidth:1,borderRadius:3},
+        {type:'line',label:'Média geral',data:dados.map(()=>+somaMedia.toFixed(1)),borderColor:'var(--amber)',borderDash:[5,4],pointRadius:0,borderWidth:1.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{y:{min:120,max:240}}}
+    }));
+  }
+
+  // ── Gráfico: sintonia de elemento observada vs esperada ──
+  const elEl=getOrDestroyChart('astralChartElem');
+  if(elEl){
+    const dist=new Array(7).fill(0);
+    mapas.forEach(m=>dist[m.mesmoElem]++);
+    // esperado hipergeométrico: 15 dezenas do elemento entre 60
+    const T=comb(60,6);
+    const esp=[...Array(7)].map((_,k)=>comb(15,k)*comb(45,6-k)/T*M);
+    regChart('astralChartElem',new Chart(elEl,{type:'bar',
+      data:{labels:['0','1','2','3','4','5','6'],datasets:[
+        {label:'Observado',data:dist,backgroundColor:'rgba(0,212,160,0.4)',borderColor:'var(--green)',borderWidth:1,borderRadius:3},
+        {label:'Esperado pelo acaso',data:esp.map(v=>+v.toFixed(1)),backgroundColor:'rgba(255,179,71,0.35)',borderColor:'var(--amber)',borderWidth:1,borderRadius:3}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{x:{title:{display:true,text:'dezenas no elemento do dia',font:{size:9}}},y:{beginAtZero:true}}}
+    }));
+  }
+
+  // ── Gráfico: soma média por regente do dia ──
+  const regEl=getOrDestroyChart('astralChartReg');
+  if(regEl){
+    const regs=[...new Set(mapas.map(m=>m.regente))];
+    const dados=regs.map(r=>{
+      const g=mapas.filter(m=>m.regente===r);
+      return {r,n:g.length,media:g.reduce((s,m)=>s+m.soma,0)/g.length};
+    });
+    regChart('astralChartReg',new Chart(regEl,{type:'bar',
+      data:{labels:dados.map(x=>`${x.r} (${x.n})`),datasets:[
+        {type:'bar',label:'Soma média',data:dados.map(x=>+x.media.toFixed(1)),backgroundColor:'rgba(255,179,71,0.35)',borderColor:'var(--amber)',borderWidth:1,borderRadius:3},
+        {type:'line',label:'Média geral',data:dados.map(()=>+somaMedia.toFixed(1)),borderColor:'var(--accent2)',borderDash:[5,4],pointRadius:0,borderWidth:1.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{y:{min:120,max:240}}}
+    }));
+  }
+
+  // ── Numerologia ──
+  const numEl=document.getElementById('astral-numerologia');
+  if(numEl){
+    numEl.innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-family:var(--font-mono);margin-bottom:10px">
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center"><div style="font-size:22px;font-weight:700;color:var(--accent2)">${mediaVibra.toFixed(2)}</div><div style="font-size:9px;color:var(--text3)">dezenas na vibração da data<br>(média por sorteio)</div></div>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center"><div style="font-size:22px;font-weight:700;color:var(--amber)">${espVibra.toFixed(2)}</div><div style="font-size:9px;color:var(--text3)">esperado pelo acaso</div></div>
+      </div>
+      <div style="font-size:10px;font-family:var(--font-mono);color:var(--text2);line-height:1.8">${Math.abs(mediaVibra-espVibra)<0.15?'▸ O observado praticamente coincide com o acaso — as dezenas não "acompanham" a vibração numerológica da data.':'▸ Pequeno desvio em relação ao acaso — dentro da flutuação normal para esta amostra.'}</div>`;
+  }
+
+  // ── Cards de correlação ──
+  const corrEl=document.getElementById('astral-corr');
+  if(corrEl){
+    const rLuaQtd=pearson(mapas.map(m=>m.ph),mapas.map(m=>m.mesmoElem));
+    const rVibraSoma=pearson(mapas.map(m=>m.vibra),mapas.map(m=>m.soma));
+    const cards=[
+      {lbl:'dist. lua cheia × soma',r:rLuaSoma},
+      {lbl:'fase lunar × sintonia elem.',r:rLuaQtd},
+      {lbl:'vibração data × soma',r:rVibraSoma},
+    ];
+    corrEl.innerHTML=cards.map(c=>{
+      const forte=Math.abs(c.r)>=0.3, fraca=Math.abs(c.r)>=0.15;
+      const cor=forte?'var(--green)':fraca?'var(--amber)':'var(--text3)';
+      return `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-family:var(--font-mono)">
+        <div style="font-size:20px;font-weight:700;color:${cor}">${c.r.toFixed(3)}</div>
+        <div style="font-size:9px;color:var(--text3);margin-top:4px">${c.lbl}</div>
+        <div style="font-size:8px;color:${cor};margin-top:2px">${forte?'moderada':fraca?'fraca':'desprezível'}</div>
+      </div>`;
+    }).join('')+`<div style="grid-column:1/-1;font-size:9px;font-family:var(--font-mono);color:var(--text3);line-height:1.7;margin-top:4px">r de Pearson próximo de zero = ausência de relação linear. Com ~${M} sorteios, |r| abaixo de ~${(2/Math.sqrt(M)).toFixed(2)} é indistinguível de ruído estatístico.</div>`;
+  }
+}
+
+// Render inicial das novas páginas
+try{renderProb20();}catch(e){console.error('[prob20]',e);}
+try{renderAstral();}catch(e){console.error('[astral]',e);}
 
 // Pré-carregar apostas do comprovante
 document.addEventListener('DOMContentLoaded',()=>{
