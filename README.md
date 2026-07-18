@@ -8,7 +8,8 @@ Novidades desta versão:
 - Página "Probabilidade · Últimos 20": tercis quentes/médios/frios, composição de
   cada sorteio, teste preditivo fora da amostra e análise combinatória
   hipergeométrica P(k quentes)
-- Página "Mapa Astral": signo solar, fase da lua, regente do dia e vibração
+- Página "Mapa Astral": sinastria pessoal (Meu Mapa × Sorteios, data de nascimento
+  salva só no navegador), mandala zodiacal giratória, signo solar, fase da lua, regente do dia e vibração
   numerológica de cada data de sorteio, sempre comparando observado × acaso
   (estudo recreativo)
 

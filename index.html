@@ -642,6 +642,48 @@ nav { padding: 12px 0; flex: 1; }
         <div id="astral-ultimo"></div>
       </div>
 
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Mandala Zodiacal — arraste para girar</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px">as 6 dezenas do último sorteio posicionadas nos seus signos · setor destacado = signo solar da data · arraste a roda ou use os botões</div>
+        <div id="astral-mandala" style="display:flex;flex-direction:column;align-items:center;gap:12px"></div>
+      </div>
+
+      <div class="full-width card" style="margin-bottom:20px">
+        <div class="card-title">Meu Mapa × Sorteios — sinastria pessoal</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px">informe sua data de nascimento — ela fica salva apenas no seu navegador (localStorage), não vai para o código nem para nenhum servidor</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <label style="font-size:10px;font-family:var(--font-mono);color:var(--text3)">Data de nascimento</label>
+            <input type="text" id="natalData" placeholder="dd/mm/aaaa" style="width:130px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none">
+          </div>
+          <button onclick="salvarNatal()" style="padding:9px 18px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-family:var(--font-mono);font-size:11px;cursor:pointer;font-weight:500">✦ Calcular sinastria</button>
+          <button onclick="limparNatal()" style="padding:9px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-family:var(--font-mono);font-size:11px;cursor:pointer">limpar</button>
+        </div>
+        <div id="natalError" style="font-size:10px;font-family:var(--font-mono);color:var(--red);min-height:12px;margin-bottom:6px"></div>
+        <div id="natalResult" style="display:none">
+          <div id="natal-perfil" style="margin-bottom:16px"></div>
+          <div class="stats-grid" id="natal-stats"></div>
+          <div class="two-col">
+            <div class="card" style="background:var(--bg3)">
+              <div class="card-title">Seus números pessoais nas dezenas</div>
+              <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">quantos números do seu mapa saíram por sorteio · observado vs acaso</div>
+              <div class="chart-wrap" style="height:190px"><canvas id="natalChartHits" role="img" aria-label="Números pessoais sorteados: observado vs esperado"></canvas></div>
+            </div>
+            <div class="card" style="background:var(--bg3)">
+              <div class="card-title">Harmonia elemental com o dia do sorteio</div>
+              <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">soma média dos sorteios conforme a relação entre seu elemento e o do dia</div>
+              <div class="chart-wrap" style="height:190px"><canvas id="natalChartHarm" role="img" aria-label="Soma média por harmonia elemental"></canvas></div>
+            </div>
+          </div>
+          <div class="section-gap"></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px">
+            <div class="card-title">Sorteios mais sintonizados com seu mapa</div>
+            <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);margin-bottom:8px">escore = números pessoais sorteados ×2 + harmonia elemental + vibração do dia igual ao caminho de vida</div>
+            <div id="natal-top"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="two-col">
         <div class="card">
           <div class="card-title">Soma das dezenas × fase da lua</div>
@@ -2686,6 +2728,294 @@ const AST_FASE_ICON={'Nova':'🌑','Crescente':'🌓','Cheia':'🌕','Minguante'
 function astSignoDaDezena(n){return AST_SIGNO_ORDEM[(n-1)%12];}
 function astReduz(n){let v=n;while(v>9)v=String(v).split('').reduce((a,b)=>a+ +b,0);return v;}
 
+// ── Mandala Zodiacal giratória ──
+const AST_GLIFOS={'Áries':'♈','Touro':'♉','Gêmeos':'♊','Câncer':'♋','Leão':'♌','Virgem':'♍','Libra':'♎','Escorpião':'♏','Sagitário':'♐','Capricórnio':'♑','Aquário':'♒','Peixes':'♓'};
+const AST_ELEM_HEX={'Fogo':'#ff5f6d','Terra':'#00d4a0','Ar':'#ffb347','Água':'#6c63ff'};
+let _mandalaAngle=0,_mandalaSpin=null,_mandalaDrag=null;
+
+function mandalaApply(instant){
+  const g=document.getElementById('mandalaWheel');
+  if(!g)return;
+  g.style.transition=instant?'none':'transform .5s ease';
+  g.style.transform=`rotate(${_mandalaAngle}deg)`;
+}
+function mandalaRotate(delta){_mandalaAngle+=delta;mandalaApply(false);}
+function mandalaReset(){_mandalaAngle=0;mandalaApply(false);}
+function mandalaToggleSpin(btn){
+  if(_mandalaSpin){clearInterval(_mandalaSpin);_mandalaSpin=null;if(btn)btn.textContent='▶ girar';}
+  else{_mandalaSpin=setInterval(()=>{_mandalaAngle=(_mandalaAngle+0.4)%360;mandalaApply(true);},16);if(btn)btn.textContent='⏸ parar';}
+}
+function mandalaAngleFromEvent(svg,ev){
+  const r=svg.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const x=(ev.touches?ev.touches[0].clientX:ev.clientX)-cx;
+  const y=(ev.touches?ev.touches[0].clientY:ev.clientY)-cy;
+  return Math.atan2(y,x)*180/Math.PI;
+}
+function mandalaBindDrag(svg){
+  const start=ev=>{
+    if(_mandalaSpin)return;
+    _mandalaDrag={a0:mandalaAngleFromEvent(svg,ev),base:_mandalaAngle};
+    ev.preventDefault();
+  };
+  const move=ev=>{
+    if(!_mandalaDrag)return;
+    _mandalaAngle=_mandalaDrag.base+(mandalaAngleFromEvent(svg,ev)-_mandalaDrag.a0);
+    mandalaApply(true);
+    ev.preventDefault();
+  };
+  const end=()=>{_mandalaDrag=null;};
+  svg.addEventListener('mousedown',start);
+  svg.addEventListener('touchstart',start,{passive:false});
+  window.addEventListener('mousemove',move);
+  window.addEventListener('touchmove',move,{passive:false});
+  window.addEventListener('mouseup',end);
+  window.addEventListener('touchend',end);
+}
+
+// ── Sinastria pessoal: Meu Mapa × Sorteios ──
+let _astralMapas=null; // preenchido por renderAstral
+
+function natalGet(){try{return localStorage.getItem('megalab_natal')||'';}catch(e){return '';}}
+function natalSet(v){try{localStorage.setItem('megalab_natal',v);}catch(e){}}
+function natalDel(){try{localStorage.removeItem('megalab_natal');}catch(e){}}
+
+function natalPerfil(dtStr){
+  const parts=(dtStr||'').split('/');
+  if(parts.length!==3)return null;
+  const dd=+parts[0], mm=+parts[1], aa=+parts[2];
+  const date=astParseDate(dtStr);
+  if(!date)return null;
+  // rejeita datas "roladas" pelo JS (ex: 31/02 → 03/03)
+  if(date.getDate()!==dd||date.getMonth()+1!==mm||date.getFullYear()!==aa)return null;
+  const signo=astSignoSolar(date);
+  const elem=AST_ELEM[signo];
+  const fase=astNomeFase(astFaseLua(date));
+  const regente=AST_REGENTES[date.getDay()];
+  const d=date.getDate(), m=date.getMonth()+1, a=date.getFullYear();
+  const cv=astReduz(d+m+a); // caminho de vida
+  // números pessoais (1..60, sem repetição)
+  const pess=[...new Set([d,m,d+m,cv,astReduz(a)].filter(n=>n>=1&&n<=60))].sort((x,y)=>x-y);
+  return {dtStr,date,signo,elem,fase,regente,d,m,a,cv,pess};
+}
+
+// relação elemental: 2 = mesmo elemento · 1 = elementos amigos (Fogo↔Ar, Terra↔Água) · 0 = tensão
+function natalHarmonia(e1,e2){
+  if(e1===e2)return 2;
+  const amigos={'Fogo':'Ar','Ar':'Fogo','Terra':'Água','Água':'Terra'};
+  return amigos[e1]===e2?1:0;
+}
+const NATAL_HARM_LBL=['Tensão','Amigos','Mesmo elemento'];
+
+function salvarNatal(){
+  const errEl=document.getElementById('natalError');
+  const v=(document.getElementById('natalData')?.value||'').trim();
+  const p=natalPerfil(v);
+  if(!p||p.a<1900||p.a>2020){
+    if(errEl)errEl.textContent='Data inválida — use o formato dd/mm/aaaa (ex: 15/03/1965)';
+    return;
+  }
+  if(errEl)errEl.textContent='';
+  natalSet(v);
+  renderNatal();
+  try{if(_astralMapas)renderMandala(_astralMapas[0]);}catch(e){} // atualiza a estrela na mandala
+}
+function limparNatal(){
+  natalDel();
+  const r=document.getElementById('natalResult');if(r)r.style.display='none';
+  const i=document.getElementById('natalData');if(i)i.value='';
+  const errEl=document.getElementById('natalError');if(errEl)errEl.textContent='';
+  try{if(_astralMapas)renderMandala(_astralMapas[0]);}catch(e){}
+}
+
+function renderNatal(){
+  const res=document.getElementById('natalResult');
+  if(!res||!_astralMapas||!_astralMapas.length)return;
+  const dtStr=natalGet();
+  if(!dtStr){res.style.display='none';return;}
+  const p=natalPerfil(dtStr);
+  if(!p){res.style.display='none';return;}
+  const inp=document.getElementById('natalData');
+  if(inp&&!inp.value)inp.value=dtStr;
+
+  const mapas=_astralMapas, M=mapas.length;
+  const somaMedia=mapas.reduce((s,m2)=>s+m2.soma,0)/M;
+  const es=AST_ELEM_STYLE[p.elem];
+  const PESS_SET=new Set(p.pess);
+
+  // por sorteio: pessoais sorteados, harmonia, vibração=CV
+  const rows=mapas.map(m2=>{
+    const hits=m2.d.n.filter(n=>PESS_SET.has(n));
+    const harm=natalHarmonia(p.elem,m2.elem);
+    const vibCV=m2.vibra===p.cv;
+    return {m:m2,hits,harm,vibCV,score:hits.length*2+harm+(vibCV?1:0)};
+  });
+
+  const mediaHits=rows.reduce((s,r)=>s+r.hits.length,0)/M;
+  const espHits=6*p.pess.length/60;
+  const distHits=[0,0,0,0,0];
+  rows.forEach(r=>distHits[Math.min(r.hits.length,4)]++);
+  const T=comb(60,6), K=p.pess.length;
+  const espDist=[...Array(5)].map((_,k)=>{
+    if(k<4)return comb(K,k)*comb(60-K,6-k)/T*M;
+    let s=0;for(let j=4;j<=Math.min(6,K);j++)s+=comb(K,j)*comb(60-K,6-j)/T;return s*M;
+  });
+
+  // ── Perfil ──
+  const perfEl=document.getElementById('natal-perfil');
+  if(perfEl){
+    perfEl.innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;font-family:var(--font-mono);margin-bottom:12px">
+        <div style="background:var(--bg2);border:1px solid ${es.color};border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">SEU SIGNO</div><div style="font-size:14px;font-weight:700;color:${es.color}">${AST_GLIFOS[p.signo]} ${p.signo}</div><div style="font-size:9px;color:${es.color}">${es.icon} ${p.elem}</div></div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">LUA NATAL</div><div style="font-size:13px;font-weight:700;color:var(--accent2)">${AST_FASE_ICON[p.fase]} ${p.fase}</div></div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">REGENTE NATAL</div><div style="font-size:13px;font-weight:700;color:var(--amber)">${p.regente}</div></div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:9px;color:var(--text3)">CAMINHO DE VIDA</div><div style="font-size:16px;font-weight:700;color:var(--accent2)">${p.cv}</div><div style="font-size:9px;color:var(--text3)">d+m+a reduzido</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--font-mono)">
+        <span style="font-size:10px;color:var(--text3)">Seus números pessoais:</span>
+        ${p.pess.map(n=>`<div title="derivado da sua data" style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:rgba(108,99,255,0.18);color:var(--accent2);border:1px solid var(--accent)">${n}</div>`).join('')}
+        <span style="font-size:9px;color:var(--text3)">(dia · mês · dia+mês · caminho de vida · ano reduzido)</span>
+      </div>`;
+  }
+
+  // ── Stats ──
+  const harmCount=[0,0,0];rows.forEach(r=>harmCount[r.harm]++);
+  mkStats(document.getElementById('natal-stats'),[
+    {lbl:'Pessoais sorteados (média)',val:mediaHits.toFixed(2),sub:`esperado pelo acaso: ${espHits.toFixed(2)}`,color:Math.abs(mediaHits-espHits)<0.15?'var(--amber)':'var(--accent2)'},
+    {lbl:'Sorteios em harmonia plena',val:harmCount[2],sub:`${(harmCount[2]/M*100).toFixed(0)}% · seu elemento = elemento do dia`,color:es.color},
+    {lbl:'Vibração = caminho de vida',val:rows.filter(r=>r.vibCV).length,sub:`de ${M} sorteios · acaso ≈ ${(M/9).toFixed(0)}`,color:'var(--accent2)'},
+    {lbl:'Melhor escore de sintonia',val:Math.max(...rows.map(r=>r.score)),sub:'ver ranking abaixo',color:'var(--green)'},
+  ]);
+
+  // ── Gráfico: distribuição de pessoais sorteados ──
+  const hEl=getOrDestroyChart('natalChartHits');
+  if(hEl){
+    regChart('natalChartHits',new Chart(hEl,{type:'bar',
+      data:{labels:['0','1','2','3','4+'],datasets:[
+        {label:'Observado',data:distHits,backgroundColor:'rgba(108,99,255,0.45)',borderColor:'var(--accent)',borderWidth:1,borderRadius:3},
+        {label:'Esperado pelo acaso',data:espDist.map(v=>+v.toFixed(1)),backgroundColor:'rgba(255,179,71,0.35)',borderColor:'var(--amber)',borderWidth:1,borderRadius:3}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{x:{title:{display:true,text:'nº de números pessoais no sorteio',font:{size:9}}},y:{beginAtZero:true}}}
+    }));
+  }
+
+  // ── Gráfico: soma média por harmonia ──
+  const gEl=getOrDestroyChart('natalChartHarm');
+  if(gEl){
+    const dados=NATAL_HARM_LBL.map((lbl,h)=>{
+      const g=rows.filter(r=>r.harm===h);
+      return {lbl:`${lbl} (${g.length})`,media:g.length?g.reduce((s,r)=>s+r.m.soma,0)/g.length:0};
+    });
+    regChart('natalChartHarm',new Chart(gEl,{type:'bar',
+      data:{labels:dados.map(x=>x.lbl),datasets:[
+        {type:'bar',label:'Soma média',data:dados.map(x=>+x.media.toFixed(1)),backgroundColor:'rgba(0,212,160,0.35)',borderColor:'var(--green)',borderWidth:1,borderRadius:3},
+        {type:'line',label:'Média geral',data:dados.map(()=>+somaMedia.toFixed(1)),borderColor:'var(--amber)',borderDash:[5,4],pointRadius:0,borderWidth:1.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{y:{min:120,max:240}}}
+    }));
+  }
+
+  // ── Ranking de sintonia ──
+  const topEl=document.getElementById('natal-top');
+  if(topEl){
+    const top=[...rows].sort((a,b)=>b.score-a.score||b.m.d.c-a.m.d.c).slice(0,5);
+    topEl.innerHTML=top.map(r=>{
+      const m2=r.m;
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid ${r.score>=5?'var(--accent)':'var(--border)'};background:${r.score>=5?'rgba(108,99,255,0.07)':'var(--bg2)'};margin-bottom:5px;font-family:var(--font-mono)">
+        <div style="min-width:78px;font-size:11px;color:var(--text3)">#${m2.d.c}<br><span style="font-size:9px">${m2.d.dt}</span></div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap">${m2.d.n.map(n=>`<div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:${PESS_SET.has(n)?'700':'400'};background:${PESS_SET.has(n)?'rgba(108,99,255,0.3)':'var(--bg3)'};color:${PESS_SET.has(n)?'var(--accent2)':'var(--text2)'};border:1px solid ${PESS_SET.has(n)?'var(--accent)':'var(--border)'}">${n}</div>`).join('')}</div>
+        <div style="margin-left:auto;font-size:9px;color:var(--text2);text-align:right;line-height:1.6;white-space:nowrap">
+          <span style="color:var(--accent2)">escore ${r.score}</span><br>
+          ${r.hits.length} pessoal${r.hits.length!==1?'is':''} · ${NATAL_HARM_LBL[r.harm].toLowerCase()}${r.vibCV?' · vibra='+p.cv:''}
+        </div>
+      </div>`;
+    }).join('')+`<div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);line-height:1.7;margin-top:8px">Lembrete carinhoso: a sintonia é um jeito divertido de reler o passado — a média de pessoais sorteados (${mediaHits.toFixed(2)}) fica colada no acaso (${espHits.toFixed(2)}), e nenhum escore muda as chances do próximo concurso.</div>`;
+  }
+
+  res.style.display='block';
+}
+
+
+function renderMandala(mapa){
+  const wrap=document.getElementById('astral-mandala');
+  if(!wrap||!mapa)return;
+  const CX=200,CY=200;
+  const polar=(ang,rad)=>[CX+rad*Math.cos(ang*Math.PI/180),CY+rad*Math.sin(ang*Math.PI/180)];
+  const arc=(a1,a2,r1,r2)=>{
+    const [x1,y1]=polar(a1,r2),[x2,y2]=polar(a2,r2),[x3,y3]=polar(a2,r1),[x4,y4]=polar(a1,r1);
+    return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r2},${r2} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r1},${r1} 0 0 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;
+  };
+
+  // Setores dos 12 signos (Áries no topo, sentido horário)
+  let natalSigno=null;
+  try{const np=natalPerfil(natalGet());if(np)natalSigno=np.signo;}catch(e){}
+  let setores='';
+  AST_SIGNO_ORDEM.forEach((sg,i)=>{
+    const a1=-90+i*30, a2=a1+30, mid=a1+15;
+    const hex=AST_ELEM_HEX[AST_ELEM[sg]];
+    const isSol=sg===mapa.signo;
+    const isNatal=sg===natalSigno;
+    const [gx,gy]=polar(mid,168);
+    const [nx,ny]=polar(mid,142);
+    const [sx,sy]=polar(mid,183);
+    setores+=`<path d="${arc(a1,a2,110,190)}" fill="${hex}${isSol?'33':'14'}" stroke="${isSol?'var(--accent)':hex+'40'}" stroke-width="${isSol?'2':'1'}"/>
+      <text x="${gx.toFixed(1)}" y="${gy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="20" fill="${hex}">${AST_GLIFOS[sg]}</text>
+      <text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="7" font-family="var(--font-mono)" fill="${isSol?'var(--accent2)':'#9090a8'}">${sg.toUpperCase()}</text>
+      ${isNatal?`<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#ffd700">★</text>`:''}`;
+  });
+
+  // Dezenas do sorteio nos seus setores (espalha quando cai mais de uma no mesmo signo)
+  const porSigno={};
+  mapa.d.n.forEach(n=>{const si=(n-1)%12;(porSigno[si]=porSigno[si]||[]).push(n);});
+  let bolas='';
+  Object.entries(porSigno).forEach(([si,nums])=>{
+    const mid=-90+si*30+15;
+    nums.forEach((n,j)=>{
+      const spread=nums.length>1?(j-(nums.length-1)/2)*14:0;
+      const rad=nums.length>2?70+j*22:82;
+      const [bx,by]=polar(mid+spread,rad);
+      const hex=AST_ELEM_HEX[AST_ELEM[astSignoDaDezena(n)]];
+      const sinSol=astSignoDaDezena(n)===mapa.signo;
+      bolas+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="14" fill="${sinSol?'rgba(108,99,255,0.35)':'#12121c'}" stroke="${sinSol?'var(--accent)':hex}" stroke-width="2"/>
+        <text x="${bx.toFixed(1)}" y="${by.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" font-family="var(--font-mono)" fill="${hex}">${n}</text>`;
+    });
+  });
+
+  wrap.innerHTML=`
+    <div style="position:relative;width:min(400px,90vw)">
+      <svg id="mandalaSvg" viewBox="0 0 400 400" style="width:100%;height:auto;cursor:grab;touch-action:none;user-select:none">
+        <g id="mandalaWheel" style="transform-origin:200px 200px">
+          <circle cx="200" cy="200" r="190" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.08)"/>
+          ${setores}
+          <circle cx="200" cy="200" r="110" fill="none" stroke="rgba(255,255,255,0.08)"/>
+          ${bolas}
+        </g>
+        <!-- centro fixo (não gira) -->
+        <circle cx="200" cy="200" r="46" fill="#12121c" stroke="rgba(255,255,255,0.12)"/>
+        <text x="200" y="186" text-anchor="middle" font-size="20">${AST_FASE_ICON[mapa.fase]}</text>
+        <text x="200" y="205" text-anchor="middle" font-size="9" font-family="var(--font-mono)" fill="var(--accent2)">${mapa.signo}</text>
+        <text x="200" y="217" text-anchor="middle" font-size="8" font-family="var(--font-mono)" fill="#9090a8">#${mapa.d.c} · ${mapa.d.dt}</text>
+        <!-- ponteiro fixo no topo -->
+        <polygon points="200,4 193,16 207,16" fill="var(--accent)"/>
+      </svg>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+      <button onclick="mandalaRotate(-30)" style="padding:6px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;color:var(--text2);font-family:var(--font-mono);font-size:11px;cursor:pointer">⟲ −30°</button>
+      <button onclick="mandalaRotate(30)" style="padding:6px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;color:var(--text2);font-family:var(--font-mono);font-size:11px;cursor:pointer">⟳ +30°</button>
+      <button onclick="mandalaToggleSpin(this)" style="padding:6px 14px;background:rgba(108,99,255,0.15);border:1px solid var(--accent);border-radius:20px;color:var(--accent2);font-family:var(--font-mono);font-size:11px;cursor:pointer">▶ girar</button>
+      <button onclick="mandalaReset()" style="padding:6px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;color:var(--text2);font-family:var(--font-mono);font-size:11px;cursor:pointer">⌂ zerar</button>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:9px;font-family:var(--font-mono)">
+      ${Object.entries(AST_ELEM_HEX).map(([el2,hex])=>`<span style="color:${hex}">${AST_ELEM_STYLE[el2].icon} ${el2}</span>`).join('')}
+      <span style="color:var(--accent2)">◉ setor do signo solar</span>
+    </div>`;
+
+  mandalaApply(true);
+  const svg=document.getElementById('mandalaSvg');
+  if(svg)mandalaBindDrag(svg);
+}
+
+
 function renderAstral(){
   const statsEl=document.getElementById('astral-stats');
   if(statsEl===null)return;
@@ -2754,6 +3084,13 @@ function renderAstral(){
       }).join('')}</div>
       <div style="font-size:9px;font-family:var(--font-mono);color:var(--text3);text-align:center;margin-top:10px">signos atribuídos às dezenas pelo ciclo zodiacal (dezena−1) mod 12 · ✦ = mesmo elemento do dia · ◆ = mesma vibração da data</div>`;
   }
+
+  // ── Mandala Zodiacal giratória ──
+  _astralMapas=mapas;
+  try{renderMandala(mapas[0]);}catch(e){console.error('[mandala]',e);}
+
+  // ── Sinastria pessoal (se houver data de nascimento salva) ──
+  try{renderNatal();}catch(e){console.error('[natal]',e);}
 
   // ── Gráfico: soma média por fase da lua ──
   const luaEl=getOrDestroyChart('astralChartLua');
